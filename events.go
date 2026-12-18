@@ -16,20 +16,50 @@ type AnalyticsClient interface {
 type EventName string
 
 const (
-	EventCloudIssueFixed         EventName = "cloud-issue-fixed"
-	EventInfracostAuthLogin      EventName = "infracost-auth-login"
-	EventInfracostCiSetupOutcome EventName = "infracost-ci-setup-outcome"
-	EventInfracostCommand        EventName = "infracost-command"
-	EventInfracostComment        EventName = "infracost-comment"
-	EventInfracostError          EventName = "infracost-error"
-	EventInfracostOutput         EventName = "infracost-output"
-	EventInfracostRun            EventName = "infracost-run"
+	EventCloudIssueFixed            EventName = "cloud-issue-fixed"
+	EventDramEvidenceViewed         EventName = "dram-evidence-viewed"
+	EventDramHint                   EventName = "dram-hint"
+	EventDramLogin                  EventName = "dram-login"
+	EventDramPackChanged            EventName = "dram-pack-changed"
+	EventDramRecommendationActioned EventName = "dram-recommendation-actioned"
+	EventDramRecommendationChecked  EventName = "dram-recommendation-checked"
+	EventDramRecommendationCreated  EventName = "dram-recommendation-created"
+	EventDramRecommendationMeasured EventName = "dram-recommendation-measured"
+	EventDramRecommendationsViewed  EventName = "dram-recommendations-viewed"
+	EventDramReportViewed           EventName = "dram-report-viewed"
+	EventDramRunCompleted           EventName = "dram-run-completed"
+	EventDramScheduleChanged        EventName = "dram-schedule-changed"
+	EventDramSetupCompleted         EventName = "dram-setup-completed"
+	EventDramSetupFailed            EventName = "dram-setup-failed"
+	EventDramTelemetryTurnedOff     EventName = "dram-telemetry-turned-off"
+	EventInfracostAuthLogin         EventName = "infracost-auth-login"
+	EventInfracostCiSetupOutcome    EventName = "infracost-ci-setup-outcome"
+	EventInfracostCommand           EventName = "infracost-command"
+	EventInfracostComment           EventName = "infracost-comment"
+	EventInfracostError             EventName = "infracost-error"
+	EventInfracostOutput            EventName = "infracost-output"
+	EventInfracostRun               EventName = "infracost-run"
 )
 
 // Valid reports whether v is one of the EventName values.
 func (v EventName) Valid() bool {
 	switch v {
 	case EventCloudIssueFixed,
+		EventDramEvidenceViewed,
+		EventDramHint,
+		EventDramLogin,
+		EventDramPackChanged,
+		EventDramRecommendationActioned,
+		EventDramRecommendationChecked,
+		EventDramRecommendationCreated,
+		EventDramRecommendationMeasured,
+		EventDramRecommendationsViewed,
+		EventDramReportViewed,
+		EventDramRunCompleted,
+		EventDramScheduleChanged,
+		EventDramSetupCompleted,
+		EventDramSetupFailed,
+		EventDramTelemetryTurnedOff,
 		EventInfracostAuthLogin,
 		EventInfracostCiSetupOutcome,
 		EventInfracostCommand,
@@ -129,6 +159,4386 @@ func (v CloudIssueFixedSource) Valid() bool {
 	switch v {
 	case CloudIssueFixedSource_Cloud,
 		CloudIssueFixedSource_Cli:
+		return true
+	}
+	return false
+}
+
+// DramEvidenceViewedProperties holds properties for the dram-evidence-viewed event.
+type DramEvidenceViewedProperties struct {
+	// True when the number or reference identifies one finding in the saved run,
+	// so Dram can show its evidence. False when the finding is missing, the
+	// reference matches multiple findings, or the run predates finding numbers.
+	// Dram shows a lookup error without displaying evidence in those cases.
+	Resolved bool `json:"resolved"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramEvidenceViewedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramEvidenceViewedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramEvidenceViewedSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramEvidenceViewedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramEvidenceViewedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramEvidenceViewed tracks the dram-evidence-viewed event.
+//
+// Fired when the user tries to open evidence for a finding in a saved run.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramEvidenceViewed(ctx context.Context, client AnalyticsClient, props DramEvidenceViewedProperties) error {
+	return client.Track(ctx, EventDramEvidenceViewed, props)
+}
+
+type DramEvidenceViewedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramEvidenceViewedClient_Cli DramEvidenceViewedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramEvidenceViewedClient_ClaudeCode DramEvidenceViewedClient = "claude-code"
+
+	// Another wrapper.
+	DramEvidenceViewedClient_Other DramEvidenceViewedClient = "other"
+)
+
+// Valid reports whether v is one of the DramEvidenceViewedClient values.
+func (v DramEvidenceViewedClient) Valid() bool {
+	switch v {
+	case DramEvidenceViewedClient_Cli,
+		DramEvidenceViewedClient_ClaudeCode,
+		DramEvidenceViewedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramEvidenceViewedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramEvidenceViewedInstallMethod_Plugin DramEvidenceViewedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramEvidenceViewedInstallMethod_LocalBin DramEvidenceViewedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramEvidenceViewedInstallMethod_Go DramEvidenceViewedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramEvidenceViewedInstallMethod_Checkout DramEvidenceViewedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramEvidenceViewedInstallMethod_Other DramEvidenceViewedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramEvidenceViewedInstallMethod values.
+func (v DramEvidenceViewedInstallMethod) Valid() bool {
+	switch v {
+	case DramEvidenceViewedInstallMethod_Plugin,
+		DramEvidenceViewedInstallMethod_LocalBin,
+		DramEvidenceViewedInstallMethod_Go,
+		DramEvidenceViewedInstallMethod_Checkout,
+		DramEvidenceViewedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramEvidenceViewedSinceFirstSetup string
+
+const (
+	DramEvidenceViewedSinceFirstSetup_Unknown    DramEvidenceViewedSinceFirstSetup = "unknown"
+	DramEvidenceViewedSinceFirstSetup_Under1H    DramEvidenceViewedSinceFirstSetup = "under-1h"
+	DramEvidenceViewedSinceFirstSetup_Under4H    DramEvidenceViewedSinceFirstSetup = "under-4h"
+	DramEvidenceViewedSinceFirstSetup_Under1D    DramEvidenceViewedSinceFirstSetup = "under-1d"
+	DramEvidenceViewedSinceFirstSetup_Under3D    DramEvidenceViewedSinceFirstSetup = "under-3d"
+	DramEvidenceViewedSinceFirstSetup_Under7D    DramEvidenceViewedSinceFirstSetup = "under-7d"
+	DramEvidenceViewedSinceFirstSetup_Under14D   DramEvidenceViewedSinceFirstSetup = "under-14d"
+	DramEvidenceViewedSinceFirstSetup_Under30D   DramEvidenceViewedSinceFirstSetup = "under-30d"
+	DramEvidenceViewedSinceFirstSetup_AtLeast30D DramEvidenceViewedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramEvidenceViewedSinceFirstSetup values.
+func (v DramEvidenceViewedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramEvidenceViewedSinceFirstSetup_Unknown,
+		DramEvidenceViewedSinceFirstSetup_Under1H,
+		DramEvidenceViewedSinceFirstSetup_Under4H,
+		DramEvidenceViewedSinceFirstSetup_Under1D,
+		DramEvidenceViewedSinceFirstSetup_Under3D,
+		DramEvidenceViewedSinceFirstSetup_Under7D,
+		DramEvidenceViewedSinceFirstSetup_Under14D,
+		DramEvidenceViewedSinceFirstSetup_Under30D,
+		DramEvidenceViewedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramEvidenceViewedOs string
+
+const (
+	DramEvidenceViewedOs_Darwin  DramEvidenceViewedOs = "darwin"
+	DramEvidenceViewedOs_Linux   DramEvidenceViewedOs = "linux"
+	DramEvidenceViewedOs_Windows DramEvidenceViewedOs = "windows"
+	DramEvidenceViewedOs_Other   DramEvidenceViewedOs = "other"
+)
+
+// Valid reports whether v is one of the DramEvidenceViewedOs values.
+func (v DramEvidenceViewedOs) Valid() bool {
+	switch v {
+	case DramEvidenceViewedOs_Darwin,
+		DramEvidenceViewedOs_Linux,
+		DramEvidenceViewedOs_Windows,
+		DramEvidenceViewedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramEvidenceViewedCaller string
+
+const (
+	DramEvidenceViewedCaller_Dram DramEvidenceViewedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramEvidenceViewedCaller values.
+func (v DramEvidenceViewedCaller) Valid() bool {
+	switch v {
+	case DramEvidenceViewedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramHintProperties holds properties for the dram-hint event.
+type DramHintProperties struct {
+	// What became of the hint.
+	Outcome DramHintOutcome `json:"outcome"`
+
+	// How the recommendation's pack reached this machine.
+	Pack DramHintPack `json:"pack"`
+
+	// The pack's id, as `owner/name`. Sent for every pack, including ones the user
+	// added.
+	PackId *string `json:"packId,omitempty"`
+
+	// The pack's version, e.g. `0.1.0`, so a change can be traced to the pack
+	// release that caused it.
+	PackVersion *string `json:"packVersion,omitempty"`
+
+	// The pattern's id, as `owner/name`.
+	PatternId *string `json:"patternId,omitempty"`
+
+	// How the session was matched to the recommendation.
+	By DramHintBy `json:"by"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramHintClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramHintInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramHintSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramHintOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramHintCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramHint tracks the dram-hint event.
+//
+// Fired when the Claude Code plugin shows a hint for a recommendation, and when
+// the user opens or hides it. A snooze from the hint is a
+// `dram-recommendation-actioned` with via `hint`.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramHint(ctx context.Context, client AnalyticsClient, props DramHintProperties) error {
+	return client.Track(ctx, EventDramHint, props)
+}
+
+type DramHintOutcome string
+
+const (
+	DramHintOutcome_Shown  DramHintOutcome = "shown"
+	DramHintOutcome_Opened DramHintOutcome = "opened"
+	DramHintOutcome_Hidden DramHintOutcome = "hidden"
+)
+
+// Valid reports whether v is one of the DramHintOutcome values.
+func (v DramHintOutcome) Valid() bool {
+	switch v {
+	case DramHintOutcome_Shown,
+		DramHintOutcome_Opened,
+		DramHintOutcome_Hidden:
+		return true
+	}
+	return false
+}
+
+type DramHintPack string
+
+const (
+	// A pack that ships with Dram.
+	DramHintPack_Builtin DramHintPack = "builtin"
+
+	// A pack the user added from a registry or repository.
+	DramHintPack_Installed DramHintPack = "installed"
+
+	// An added pack pinned to a version.
+	DramHintPack_Pinned DramHintPack = "pinned"
+
+	// A pack read from a folder with `--local-pack`.
+	DramHintPack_Local DramHintPack = "local"
+
+	// A recommendation saved before the pack kind was recorded.
+	DramHintPack_Unknown DramHintPack = "unknown"
+)
+
+// Valid reports whether v is one of the DramHintPack values.
+func (v DramHintPack) Valid() bool {
+	switch v {
+	case DramHintPack_Builtin,
+		DramHintPack_Installed,
+		DramHintPack_Pinned,
+		DramHintPack_Local,
+		DramHintPack_Unknown:
+		return true
+	}
+	return false
+}
+
+type DramHintBy string
+
+const (
+	DramHintBy_Signal   DramHintBy = "signal"
+	DramHintBy_Keywords DramHintBy = "keywords"
+	DramHintBy_Unknown  DramHintBy = "unknown"
+)
+
+// Valid reports whether v is one of the DramHintBy values.
+func (v DramHintBy) Valid() bool {
+	switch v {
+	case DramHintBy_Signal,
+		DramHintBy_Keywords,
+		DramHintBy_Unknown:
+		return true
+	}
+	return false
+}
+
+type DramHintClient string
+
+const (
+	// Run by hand in a terminal.
+	DramHintClient_Cli DramHintClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramHintClient_ClaudeCode DramHintClient = "claude-code"
+
+	// Another wrapper.
+	DramHintClient_Other DramHintClient = "other"
+)
+
+// Valid reports whether v is one of the DramHintClient values.
+func (v DramHintClient) Valid() bool {
+	switch v {
+	case DramHintClient_Cli,
+		DramHintClient_ClaudeCode,
+		DramHintClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramHintInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramHintInstallMethod_Plugin DramHintInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramHintInstallMethod_LocalBin DramHintInstallMethod = "local-bin"
+
+	// `go install`.
+	DramHintInstallMethod_Go DramHintInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramHintInstallMethod_Checkout DramHintInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramHintInstallMethod_Other DramHintInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramHintInstallMethod values.
+func (v DramHintInstallMethod) Valid() bool {
+	switch v {
+	case DramHintInstallMethod_Plugin,
+		DramHintInstallMethod_LocalBin,
+		DramHintInstallMethod_Go,
+		DramHintInstallMethod_Checkout,
+		DramHintInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramHintSinceFirstSetup string
+
+const (
+	DramHintSinceFirstSetup_Unknown    DramHintSinceFirstSetup = "unknown"
+	DramHintSinceFirstSetup_Under1H    DramHintSinceFirstSetup = "under-1h"
+	DramHintSinceFirstSetup_Under4H    DramHintSinceFirstSetup = "under-4h"
+	DramHintSinceFirstSetup_Under1D    DramHintSinceFirstSetup = "under-1d"
+	DramHintSinceFirstSetup_Under3D    DramHintSinceFirstSetup = "under-3d"
+	DramHintSinceFirstSetup_Under7D    DramHintSinceFirstSetup = "under-7d"
+	DramHintSinceFirstSetup_Under14D   DramHintSinceFirstSetup = "under-14d"
+	DramHintSinceFirstSetup_Under30D   DramHintSinceFirstSetup = "under-30d"
+	DramHintSinceFirstSetup_AtLeast30D DramHintSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramHintSinceFirstSetup values.
+func (v DramHintSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramHintSinceFirstSetup_Unknown,
+		DramHintSinceFirstSetup_Under1H,
+		DramHintSinceFirstSetup_Under4H,
+		DramHintSinceFirstSetup_Under1D,
+		DramHintSinceFirstSetup_Under3D,
+		DramHintSinceFirstSetup_Under7D,
+		DramHintSinceFirstSetup_Under14D,
+		DramHintSinceFirstSetup_Under30D,
+		DramHintSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramHintOs string
+
+const (
+	DramHintOs_Darwin  DramHintOs = "darwin"
+	DramHintOs_Linux   DramHintOs = "linux"
+	DramHintOs_Windows DramHintOs = "windows"
+	DramHintOs_Other   DramHintOs = "other"
+)
+
+// Valid reports whether v is one of the DramHintOs values.
+func (v DramHintOs) Valid() bool {
+	switch v {
+	case DramHintOs_Darwin,
+		DramHintOs_Linux,
+		DramHintOs_Windows,
+		DramHintOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramHintCaller string
+
+const (
+	DramHintCaller_Dram DramHintCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramHintCaller values.
+func (v DramHintCaller) Valid() bool {
+	switch v {
+	case DramHintCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramLoginProperties holds properties for the dram-login event.
+type DramLoginProperties struct {
+	// How the user logged in.
+	Method DramLoginMethod `json:"method"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramLoginClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramLoginInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramLoginSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramLoginOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramLoginCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramLogin tracks the dram-login event.
+//
+// Fired when the user logs in with `dram login`. Links the install's earlier
+// events to the user.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramLogin(ctx context.Context, client AnalyticsClient, props DramLoginProperties) error {
+	return client.Track(ctx, EventDramLogin, props)
+}
+
+type DramLoginMethod string
+
+const (
+	// In a browser on this machine.
+	DramLoginMethod_Browser DramLoginMethod = "browser"
+
+	// With a code on another device.
+	DramLoginMethod_Device DramLoginMethod = "device"
+)
+
+// Valid reports whether v is one of the DramLoginMethod values.
+func (v DramLoginMethod) Valid() bool {
+	switch v {
+	case DramLoginMethod_Browser,
+		DramLoginMethod_Device:
+		return true
+	}
+	return false
+}
+
+type DramLoginClient string
+
+const (
+	// Run by hand in a terminal.
+	DramLoginClient_Cli DramLoginClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramLoginClient_ClaudeCode DramLoginClient = "claude-code"
+
+	// Another wrapper.
+	DramLoginClient_Other DramLoginClient = "other"
+)
+
+// Valid reports whether v is one of the DramLoginClient values.
+func (v DramLoginClient) Valid() bool {
+	switch v {
+	case DramLoginClient_Cli,
+		DramLoginClient_ClaudeCode,
+		DramLoginClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramLoginInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramLoginInstallMethod_Plugin DramLoginInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramLoginInstallMethod_LocalBin DramLoginInstallMethod = "local-bin"
+
+	// `go install`.
+	DramLoginInstallMethod_Go DramLoginInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramLoginInstallMethod_Checkout DramLoginInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramLoginInstallMethod_Other DramLoginInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramLoginInstallMethod values.
+func (v DramLoginInstallMethod) Valid() bool {
+	switch v {
+	case DramLoginInstallMethod_Plugin,
+		DramLoginInstallMethod_LocalBin,
+		DramLoginInstallMethod_Go,
+		DramLoginInstallMethod_Checkout,
+		DramLoginInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramLoginSinceFirstSetup string
+
+const (
+	DramLoginSinceFirstSetup_Unknown    DramLoginSinceFirstSetup = "unknown"
+	DramLoginSinceFirstSetup_Under1H    DramLoginSinceFirstSetup = "under-1h"
+	DramLoginSinceFirstSetup_Under4H    DramLoginSinceFirstSetup = "under-4h"
+	DramLoginSinceFirstSetup_Under1D    DramLoginSinceFirstSetup = "under-1d"
+	DramLoginSinceFirstSetup_Under3D    DramLoginSinceFirstSetup = "under-3d"
+	DramLoginSinceFirstSetup_Under7D    DramLoginSinceFirstSetup = "under-7d"
+	DramLoginSinceFirstSetup_Under14D   DramLoginSinceFirstSetup = "under-14d"
+	DramLoginSinceFirstSetup_Under30D   DramLoginSinceFirstSetup = "under-30d"
+	DramLoginSinceFirstSetup_AtLeast30D DramLoginSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramLoginSinceFirstSetup values.
+func (v DramLoginSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramLoginSinceFirstSetup_Unknown,
+		DramLoginSinceFirstSetup_Under1H,
+		DramLoginSinceFirstSetup_Under4H,
+		DramLoginSinceFirstSetup_Under1D,
+		DramLoginSinceFirstSetup_Under3D,
+		DramLoginSinceFirstSetup_Under7D,
+		DramLoginSinceFirstSetup_Under14D,
+		DramLoginSinceFirstSetup_Under30D,
+		DramLoginSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramLoginOs string
+
+const (
+	DramLoginOs_Darwin  DramLoginOs = "darwin"
+	DramLoginOs_Linux   DramLoginOs = "linux"
+	DramLoginOs_Windows DramLoginOs = "windows"
+	DramLoginOs_Other   DramLoginOs = "other"
+)
+
+// Valid reports whether v is one of the DramLoginOs values.
+func (v DramLoginOs) Valid() bool {
+	switch v {
+	case DramLoginOs_Darwin,
+		DramLoginOs_Linux,
+		DramLoginOs_Windows,
+		DramLoginOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramLoginCaller string
+
+const (
+	DramLoginCaller_Dram DramLoginCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramLoginCaller values.
+func (v DramLoginCaller) Valid() bool {
+	switch v {
+	case DramLoginCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramPackChangedProperties holds properties for the dram-pack-changed event.
+type DramPackChangedProperties struct {
+	// What changed.
+	Action DramPackChangedAction `json:"action"`
+
+	// The kind of pack changed. Unset for a registry change.
+	Pack *DramPackChangedPack `json:"pack,omitempty"`
+
+	// Packs changed.
+	Count int `json:"count"`
+
+	// Packs that could not be changed.
+	Failed int `json:"failed"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramPackChangedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramPackChangedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramPackChangedSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramPackChangedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramPackChangedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramPackChanged tracks the dram-pack-changed event.
+//
+// Fired when the user adds, removes, updates or trusts packs, or changes a pack
+// registry.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramPackChanged(ctx context.Context, client AnalyticsClient, props DramPackChangedProperties) error {
+	return client.Track(ctx, EventDramPackChanged, props)
+}
+
+type DramPackChangedAction string
+
+const (
+	DramPackChangedAction_Install        DramPackChangedAction = "install"
+	DramPackChangedAction_Uninstall      DramPackChangedAction = "uninstall"
+	DramPackChangedAction_Update         DramPackChangedAction = "update"
+	DramPackChangedAction_Trust          DramPackChangedAction = "trust"
+	DramPackChangedAction_RegistryAdd    DramPackChangedAction = "registry-add"
+	DramPackChangedAction_RegistryRemove DramPackChangedAction = "registry-remove"
+)
+
+// Valid reports whether v is one of the DramPackChangedAction values.
+func (v DramPackChangedAction) Valid() bool {
+	switch v {
+	case DramPackChangedAction_Install,
+		DramPackChangedAction_Uninstall,
+		DramPackChangedAction_Update,
+		DramPackChangedAction_Trust,
+		DramPackChangedAction_RegistryAdd,
+		DramPackChangedAction_RegistryRemove:
+		return true
+	}
+	return false
+}
+
+type DramPackChangedPack string
+
+const (
+	// A pack that ships with Dram.
+	DramPackChangedPack_Builtin DramPackChangedPack = "builtin"
+
+	// A pack the user added from a registry or repository.
+	DramPackChangedPack_Installed DramPackChangedPack = "installed"
+
+	// An added pack pinned to a version.
+	DramPackChangedPack_Pinned DramPackChangedPack = "pinned"
+
+	// A pack read from a folder with `--local-pack`.
+	DramPackChangedPack_Local DramPackChangedPack = "local"
+
+	// A recommendation saved before the pack kind was recorded.
+	DramPackChangedPack_Unknown DramPackChangedPack = "unknown"
+)
+
+// Valid reports whether v is one of the DramPackChangedPack values.
+func (v DramPackChangedPack) Valid() bool {
+	switch v {
+	case DramPackChangedPack_Builtin,
+		DramPackChangedPack_Installed,
+		DramPackChangedPack_Pinned,
+		DramPackChangedPack_Local,
+		DramPackChangedPack_Unknown:
+		return true
+	}
+	return false
+}
+
+type DramPackChangedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramPackChangedClient_Cli DramPackChangedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramPackChangedClient_ClaudeCode DramPackChangedClient = "claude-code"
+
+	// Another wrapper.
+	DramPackChangedClient_Other DramPackChangedClient = "other"
+)
+
+// Valid reports whether v is one of the DramPackChangedClient values.
+func (v DramPackChangedClient) Valid() bool {
+	switch v {
+	case DramPackChangedClient_Cli,
+		DramPackChangedClient_ClaudeCode,
+		DramPackChangedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramPackChangedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramPackChangedInstallMethod_Plugin DramPackChangedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramPackChangedInstallMethod_LocalBin DramPackChangedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramPackChangedInstallMethod_Go DramPackChangedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramPackChangedInstallMethod_Checkout DramPackChangedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramPackChangedInstallMethod_Other DramPackChangedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramPackChangedInstallMethod values.
+func (v DramPackChangedInstallMethod) Valid() bool {
+	switch v {
+	case DramPackChangedInstallMethod_Plugin,
+		DramPackChangedInstallMethod_LocalBin,
+		DramPackChangedInstallMethod_Go,
+		DramPackChangedInstallMethod_Checkout,
+		DramPackChangedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramPackChangedSinceFirstSetup string
+
+const (
+	DramPackChangedSinceFirstSetup_Unknown    DramPackChangedSinceFirstSetup = "unknown"
+	DramPackChangedSinceFirstSetup_Under1H    DramPackChangedSinceFirstSetup = "under-1h"
+	DramPackChangedSinceFirstSetup_Under4H    DramPackChangedSinceFirstSetup = "under-4h"
+	DramPackChangedSinceFirstSetup_Under1D    DramPackChangedSinceFirstSetup = "under-1d"
+	DramPackChangedSinceFirstSetup_Under3D    DramPackChangedSinceFirstSetup = "under-3d"
+	DramPackChangedSinceFirstSetup_Under7D    DramPackChangedSinceFirstSetup = "under-7d"
+	DramPackChangedSinceFirstSetup_Under14D   DramPackChangedSinceFirstSetup = "under-14d"
+	DramPackChangedSinceFirstSetup_Under30D   DramPackChangedSinceFirstSetup = "under-30d"
+	DramPackChangedSinceFirstSetup_AtLeast30D DramPackChangedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramPackChangedSinceFirstSetup values.
+func (v DramPackChangedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramPackChangedSinceFirstSetup_Unknown,
+		DramPackChangedSinceFirstSetup_Under1H,
+		DramPackChangedSinceFirstSetup_Under4H,
+		DramPackChangedSinceFirstSetup_Under1D,
+		DramPackChangedSinceFirstSetup_Under3D,
+		DramPackChangedSinceFirstSetup_Under7D,
+		DramPackChangedSinceFirstSetup_Under14D,
+		DramPackChangedSinceFirstSetup_Under30D,
+		DramPackChangedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramPackChangedOs string
+
+const (
+	DramPackChangedOs_Darwin  DramPackChangedOs = "darwin"
+	DramPackChangedOs_Linux   DramPackChangedOs = "linux"
+	DramPackChangedOs_Windows DramPackChangedOs = "windows"
+	DramPackChangedOs_Other   DramPackChangedOs = "other"
+)
+
+// Valid reports whether v is one of the DramPackChangedOs values.
+func (v DramPackChangedOs) Valid() bool {
+	switch v {
+	case DramPackChangedOs_Darwin,
+		DramPackChangedOs_Linux,
+		DramPackChangedOs_Windows,
+		DramPackChangedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramPackChangedCaller string
+
+const (
+	DramPackChangedCaller_Dram DramPackChangedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramPackChangedCaller values.
+func (v DramPackChangedCaller) Valid() bool {
+	switch v {
+	case DramPackChangedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramRecommendationActionedProperties holds properties for the dram-recommendation-actioned event.
+type DramRecommendationActionedProperties struct {
+	// What the user did.
+	Action DramRecommendationActionedAction `json:"action"`
+
+	// Where the action was taken.
+	View DramRecommendationActionedView `json:"view"`
+
+	// The status before the action.
+	FromStatus DramRecommendationActionedFromStatus `json:"fromStatus"`
+
+	// How the recommendation's pack reached this machine.
+	Pack DramRecommendationActionedPack `json:"pack"`
+
+	// The pack's id, as `owner/name`. Sent for every pack, including ones the user
+	// added.
+	PackId *string `json:"packId,omitempty"`
+
+	// The pack's version, e.g. `0.1.0`, so a change can be traced to the pack
+	// release that caused it.
+	PackVersion *string `json:"packVersion,omitempty"`
+
+	// The pattern's id, as `owner/name`.
+	PatternId *string `json:"patternId,omitempty"`
+
+	// Whether the user gave a reason or note.
+	WithNote bool `json:"withNote"`
+
+	// Time since the first `dram setup` on this install, bucketed.
+	SinceFirstSetup DramRecommendationActionedSinceFirstSetup `json:"sinceFirstSetup"`
+
+	// Whether this is the install's first applied recommendation.
+	FirstImprovement bool `json:"firstImprovement"`
+
+	// The recommendation's tag.
+	Kind DramRecommendationActionedKind `json:"kind"`
+
+	// How long ago the recommendation was found, bucketed.
+	Age DramRecommendationActionedAge `json:"age"`
+
+	// What led to the action.
+	Via DramRecommendationActionedVia `json:"via"`
+
+	// The recommendation's id: a one-way hash salted with a secret kept on the
+	// user's machine. Joins one recommendation's events.
+	RecId *string `json:"recId,omitempty"`
+
+	// What later sessions are read for to tell whether the fix worked. `none`
+	// means no later event can say.
+	Signal DramRecommendationActionedSignal `json:"signal"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramRecommendationActionedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramRecommendationActionedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramRecommendationActionedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramRecommendationActionedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramRecommendationActioned tracks the dram-recommendation-actioned event.
+//
+// Fired when the user changes a recommendation's status: starts or sends a fix,
+// marks it done, snoozes, dismisses or restores it. A note's text is never
+// sent.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramRecommendationActioned(ctx context.Context, client AnalyticsClient, props DramRecommendationActionedProperties) error {
+	return client.Track(ctx, EventDramRecommendationActioned, props)
+}
+
+type DramRecommendationActionedAction string
+
+const (
+	// Started a fix.
+	DramRecommendationActionedAction_Fix DramRecommendationActionedAction = "fix"
+
+	// Sent the fix prompt to an agent.
+	DramRecommendationActionedAction_Send DramRecommendationActionedAction = "send"
+
+	// Marked the fix done.
+	DramRecommendationActionedAction_Done    DramRecommendationActionedAction = "done"
+	DramRecommendationActionedAction_Snooze  DramRecommendationActionedAction = "snooze"
+	DramRecommendationActionedAction_Dismiss DramRecommendationActionedAction = "dismiss"
+
+	// Reopened a snoozed or dismissed recommendation.
+	DramRecommendationActionedAction_Restore DramRecommendationActionedAction = "restore"
+
+	// Reopened a fix in progress, such as a prompt never sent.
+	DramRecommendationActionedAction_Cancel DramRecommendationActionedAction = "cancel"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedAction values.
+func (v DramRecommendationActionedAction) Valid() bool {
+	switch v {
+	case DramRecommendationActionedAction_Fix,
+		DramRecommendationActionedAction_Send,
+		DramRecommendationActionedAction_Done,
+		DramRecommendationActionedAction_Snooze,
+		DramRecommendationActionedAction_Dismiss,
+		DramRecommendationActionedAction_Restore,
+		DramRecommendationActionedAction_Cancel:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedView string
+
+const (
+	// A `dram recs` command. The plugin's actions run commands, so they read
+	// command with client `claude-code`.
+	DramRecommendationActionedView_Command DramRecommendationActionedView = "command"
+
+	// The terminal browser over the recommendations.
+	DramRecommendationActionedView_Browser DramRecommendationActionedView = "browser"
+
+	// The Claude Code plugin's summary.
+	DramRecommendationActionedView_Plugin DramRecommendationActionedView = "plugin"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedView values.
+func (v DramRecommendationActionedView) Valid() bool {
+	switch v {
+	case DramRecommendationActionedView_Command,
+		DramRecommendationActionedView_Browser,
+		DramRecommendationActionedView_Plugin:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedFromStatus string
+
+const (
+	DramRecommendationActionedFromStatus_Open       DramRecommendationActionedFromStatus = "open"
+	DramRecommendationActionedFromStatus_InProgress DramRecommendationActionedFromStatus = "in-progress"
+	DramRecommendationActionedFromStatus_Fixed      DramRecommendationActionedFromStatus = "fixed"
+	DramRecommendationActionedFromStatus_Snoozed    DramRecommendationActionedFromStatus = "snoozed"
+	DramRecommendationActionedFromStatus_Dismissed  DramRecommendationActionedFromStatus = "dismissed"
+	DramRecommendationActionedFromStatus_Other      DramRecommendationActionedFromStatus = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedFromStatus values.
+func (v DramRecommendationActionedFromStatus) Valid() bool {
+	switch v {
+	case DramRecommendationActionedFromStatus_Open,
+		DramRecommendationActionedFromStatus_InProgress,
+		DramRecommendationActionedFromStatus_Fixed,
+		DramRecommendationActionedFromStatus_Snoozed,
+		DramRecommendationActionedFromStatus_Dismissed,
+		DramRecommendationActionedFromStatus_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedPack string
+
+const (
+	// A pack that ships with Dram.
+	DramRecommendationActionedPack_Builtin DramRecommendationActionedPack = "builtin"
+
+	// A pack the user added from a registry or repository.
+	DramRecommendationActionedPack_Installed DramRecommendationActionedPack = "installed"
+
+	// An added pack pinned to a version.
+	DramRecommendationActionedPack_Pinned DramRecommendationActionedPack = "pinned"
+
+	// A pack read from a folder with `--local-pack`.
+	DramRecommendationActionedPack_Local DramRecommendationActionedPack = "local"
+
+	// A recommendation saved before the pack kind was recorded.
+	DramRecommendationActionedPack_Unknown DramRecommendationActionedPack = "unknown"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedPack values.
+func (v DramRecommendationActionedPack) Valid() bool {
+	switch v {
+	case DramRecommendationActionedPack_Builtin,
+		DramRecommendationActionedPack_Installed,
+		DramRecommendationActionedPack_Pinned,
+		DramRecommendationActionedPack_Local,
+		DramRecommendationActionedPack_Unknown:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedSinceFirstSetup string
+
+const (
+	DramRecommendationActionedSinceFirstSetup_Unknown    DramRecommendationActionedSinceFirstSetup = "unknown"
+	DramRecommendationActionedSinceFirstSetup_Under1H    DramRecommendationActionedSinceFirstSetup = "under-1h"
+	DramRecommendationActionedSinceFirstSetup_Under4H    DramRecommendationActionedSinceFirstSetup = "under-4h"
+	DramRecommendationActionedSinceFirstSetup_Under1D    DramRecommendationActionedSinceFirstSetup = "under-1d"
+	DramRecommendationActionedSinceFirstSetup_Under3D    DramRecommendationActionedSinceFirstSetup = "under-3d"
+	DramRecommendationActionedSinceFirstSetup_Under7D    DramRecommendationActionedSinceFirstSetup = "under-7d"
+	DramRecommendationActionedSinceFirstSetup_Under14D   DramRecommendationActionedSinceFirstSetup = "under-14d"
+	DramRecommendationActionedSinceFirstSetup_Under30D   DramRecommendationActionedSinceFirstSetup = "under-30d"
+	DramRecommendationActionedSinceFirstSetup_AtLeast30D DramRecommendationActionedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedSinceFirstSetup values.
+func (v DramRecommendationActionedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramRecommendationActionedSinceFirstSetup_Unknown,
+		DramRecommendationActionedSinceFirstSetup_Under1H,
+		DramRecommendationActionedSinceFirstSetup_Under4H,
+		DramRecommendationActionedSinceFirstSetup_Under1D,
+		DramRecommendationActionedSinceFirstSetup_Under3D,
+		DramRecommendationActionedSinceFirstSetup_Under7D,
+		DramRecommendationActionedSinceFirstSetup_Under14D,
+		DramRecommendationActionedSinceFirstSetup_Under30D,
+		DramRecommendationActionedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedKind string
+
+const (
+	DramRecommendationActionedKind_Script       DramRecommendationActionedKind = "script"
+	DramRecommendationActionedKind_Skill        DramRecommendationActionedKind = "skill"
+	DramRecommendationActionedKind_Config       DramRecommendationActionedKind = "config"
+	DramRecommendationActionedKind_Instructions DramRecommendationActionedKind = "instructions"
+	DramRecommendationActionedKind_Model        DramRecommendationActionedKind = "model"
+
+	// The recommendation has no tag.
+	DramRecommendationActionedKind_None DramRecommendationActionedKind = "none"
+
+	// A tag an added pack names.
+	DramRecommendationActionedKind_Other DramRecommendationActionedKind = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedKind values.
+func (v DramRecommendationActionedKind) Valid() bool {
+	switch v {
+	case DramRecommendationActionedKind_Script,
+		DramRecommendationActionedKind_Skill,
+		DramRecommendationActionedKind_Config,
+		DramRecommendationActionedKind_Instructions,
+		DramRecommendationActionedKind_Model,
+		DramRecommendationActionedKind_None,
+		DramRecommendationActionedKind_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedAge string
+
+const (
+	DramRecommendationActionedAge_Unknown    DramRecommendationActionedAge = "unknown"
+	DramRecommendationActionedAge_Under1D    DramRecommendationActionedAge = "under-1d"
+	DramRecommendationActionedAge_Under3D    DramRecommendationActionedAge = "under-3d"
+	DramRecommendationActionedAge_Under7D    DramRecommendationActionedAge = "under-7d"
+	DramRecommendationActionedAge_Under14D   DramRecommendationActionedAge = "under-14d"
+	DramRecommendationActionedAge_Under30D   DramRecommendationActionedAge = "under-30d"
+	DramRecommendationActionedAge_AtLeast30D DramRecommendationActionedAge = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedAge values.
+func (v DramRecommendationActionedAge) Valid() bool {
+	switch v {
+	case DramRecommendationActionedAge_Unknown,
+		DramRecommendationActionedAge_Under1D,
+		DramRecommendationActionedAge_Under3D,
+		DramRecommendationActionedAge_Under7D,
+		DramRecommendationActionedAge_Under14D,
+		DramRecommendationActionedAge_Under30D,
+		DramRecommendationActionedAge_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedVia string
+
+const (
+	// The list of recommendations.
+	DramRecommendationActionedVia_List DramRecommendationActionedVia = "list"
+
+	// The plugin's hint.
+	DramRecommendationActionedVia_Hint DramRecommendationActionedVia = "hint"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedVia values.
+func (v DramRecommendationActionedVia) Valid() bool {
+	switch v {
+	case DramRecommendationActionedVia_List,
+		DramRecommendationActionedVia_Hint:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedSignal string
+
+const (
+	DramRecommendationActionedSignal_None                 DramRecommendationActionedSignal = "none"
+	DramRecommendationActionedSignal_Skill                DramRecommendationActionedSignal = "skill"
+	DramRecommendationActionedSignal_Tool                 DramRecommendationActionedSignal = "tool"
+	DramRecommendationActionedSignal_Shell                DramRecommendationActionedSignal = "shell"
+	DramRecommendationActionedSignal_ToolError            DramRecommendationActionedSignal = "tool-error"
+	DramRecommendationActionedSignal_Declined             DramRecommendationActionedSignal = "declined"
+	DramRecommendationActionedSignal_BackgroundUnseen     DramRecommendationActionedSignal = "background-unseen"
+	DramRecommendationActionedSignal_FollowupChangesFiles DramRecommendationActionedSignal = "followup-changes-files"
+	DramRecommendationActionedSignal_Model                DramRecommendationActionedSignal = "model"
+	DramRecommendationActionedSignal_ModelSwitch          DramRecommendationActionedSignal = "model-switch"
+	DramRecommendationActionedSignal_Context              DramRecommendationActionedSignal = "context"
+	DramRecommendationActionedSignal_Compaction           DramRecommendationActionedSignal = "compaction"
+	DramRecommendationActionedSignal_CacheRebuild         DramRecommendationActionedSignal = "cache-rebuild"
+	DramRecommendationActionedSignal_Job                  DramRecommendationActionedSignal = "job"
+	DramRecommendationActionedSignal_Project              DramRecommendationActionedSignal = "project"
+	DramRecommendationActionedSignal_ShortPrompt          DramRecommendationActionedSignal = "short-prompt"
+	DramRecommendationActionedSignal_CommandOnly          DramRecommendationActionedSignal = "command-only"
+	DramRecommendationActionedSignal_Redo                 DramRecommendationActionedSignal = "redo"
+	DramRecommendationActionedSignal_Other                DramRecommendationActionedSignal = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedSignal values.
+func (v DramRecommendationActionedSignal) Valid() bool {
+	switch v {
+	case DramRecommendationActionedSignal_None,
+		DramRecommendationActionedSignal_Skill,
+		DramRecommendationActionedSignal_Tool,
+		DramRecommendationActionedSignal_Shell,
+		DramRecommendationActionedSignal_ToolError,
+		DramRecommendationActionedSignal_Declined,
+		DramRecommendationActionedSignal_BackgroundUnseen,
+		DramRecommendationActionedSignal_FollowupChangesFiles,
+		DramRecommendationActionedSignal_Model,
+		DramRecommendationActionedSignal_ModelSwitch,
+		DramRecommendationActionedSignal_Context,
+		DramRecommendationActionedSignal_Compaction,
+		DramRecommendationActionedSignal_CacheRebuild,
+		DramRecommendationActionedSignal_Job,
+		DramRecommendationActionedSignal_Project,
+		DramRecommendationActionedSignal_ShortPrompt,
+		DramRecommendationActionedSignal_CommandOnly,
+		DramRecommendationActionedSignal_Redo,
+		DramRecommendationActionedSignal_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramRecommendationActionedClient_Cli DramRecommendationActionedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramRecommendationActionedClient_ClaudeCode DramRecommendationActionedClient = "claude-code"
+
+	// Another wrapper.
+	DramRecommendationActionedClient_Other DramRecommendationActionedClient = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedClient values.
+func (v DramRecommendationActionedClient) Valid() bool {
+	switch v {
+	case DramRecommendationActionedClient_Cli,
+		DramRecommendationActionedClient_ClaudeCode,
+		DramRecommendationActionedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramRecommendationActionedInstallMethod_Plugin DramRecommendationActionedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramRecommendationActionedInstallMethod_LocalBin DramRecommendationActionedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramRecommendationActionedInstallMethod_Go DramRecommendationActionedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramRecommendationActionedInstallMethod_Checkout DramRecommendationActionedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramRecommendationActionedInstallMethod_Other DramRecommendationActionedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedInstallMethod values.
+func (v DramRecommendationActionedInstallMethod) Valid() bool {
+	switch v {
+	case DramRecommendationActionedInstallMethod_Plugin,
+		DramRecommendationActionedInstallMethod_LocalBin,
+		DramRecommendationActionedInstallMethod_Go,
+		DramRecommendationActionedInstallMethod_Checkout,
+		DramRecommendationActionedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedOs string
+
+const (
+	DramRecommendationActionedOs_Darwin  DramRecommendationActionedOs = "darwin"
+	DramRecommendationActionedOs_Linux   DramRecommendationActionedOs = "linux"
+	DramRecommendationActionedOs_Windows DramRecommendationActionedOs = "windows"
+	DramRecommendationActionedOs_Other   DramRecommendationActionedOs = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedOs values.
+func (v DramRecommendationActionedOs) Valid() bool {
+	switch v {
+	case DramRecommendationActionedOs_Darwin,
+		DramRecommendationActionedOs_Linux,
+		DramRecommendationActionedOs_Windows,
+		DramRecommendationActionedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationActionedCaller string
+
+const (
+	DramRecommendationActionedCaller_Dram DramRecommendationActionedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramRecommendationActionedCaller values.
+func (v DramRecommendationActionedCaller) Valid() bool {
+	switch v {
+	case DramRecommendationActionedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramRecommendationCheckedProperties holds properties for the dram-recommendation-checked event.
+type DramRecommendationCheckedProperties struct {
+	// What the refresh decided.
+	Outcome DramRecommendationCheckedOutcome `json:"outcome"`
+
+	// How the recommendation's pack reached this machine.
+	Pack DramRecommendationCheckedPack `json:"pack"`
+
+	// The pack's id, as `owner/name`. Sent for every pack, including ones the user
+	// added.
+	PackId *string `json:"packId,omitempty"`
+
+	// The pack's version, e.g. `0.1.0`, so a change can be traced to the pack
+	// release that caused it.
+	PackVersion *string `json:"packVersion,omitempty"`
+
+	// The pattern's id, as `owner/name`.
+	PatternId *string `json:"patternId,omitempty"`
+
+	// The recommendation's tag.
+	Kind DramRecommendationCheckedKind `json:"kind"`
+
+	// What later sessions are read for to tell whether the fix worked. `none`
+	// means no later event can say.
+	Signal DramRecommendationCheckedSignal `json:"signal"`
+
+	// Time since the fix was started, bucketed.
+	DaysSinceFix DramRecommendationCheckedDaysSinceFix `json:"daysSinceFix"`
+
+	// Time since the first `dram setup` on this install, bucketed.
+	SinceFirstSetup DramRecommendationCheckedSinceFirstSetup `json:"sinceFirstSetup"`
+
+	// Whether this is the install's first confirmed fix.
+	FirstConfirmed bool `json:"firstConfirmed"`
+
+	// The recommendation's id: a one-way hash salted with a secret kept on the
+	// user's machine. Joins one recommendation's events.
+	RecId *string `json:"recId,omitempty"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramRecommendationCheckedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramRecommendationCheckedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramRecommendationCheckedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramRecommendationCheckedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramRecommendationChecked tracks the dram-recommendation-checked event.
+//
+// Fired when a refresh confirms a fix in progress, or reopens it because the
+// problem is still seen.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramRecommendationChecked(ctx context.Context, client AnalyticsClient, props DramRecommendationCheckedProperties) error {
+	return client.Track(ctx, EventDramRecommendationChecked, props)
+}
+
+type DramRecommendationCheckedOutcome string
+
+const (
+	// The fix worked.
+	DramRecommendationCheckedOutcome_Confirmed DramRecommendationCheckedOutcome = "confirmed"
+
+	// The problem is still seen.
+	DramRecommendationCheckedOutcome_Reopened DramRecommendationCheckedOutcome = "reopened"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedOutcome values.
+func (v DramRecommendationCheckedOutcome) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedOutcome_Confirmed,
+		DramRecommendationCheckedOutcome_Reopened:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedPack string
+
+const (
+	// A pack that ships with Dram.
+	DramRecommendationCheckedPack_Builtin DramRecommendationCheckedPack = "builtin"
+
+	// A pack the user added from a registry or repository.
+	DramRecommendationCheckedPack_Installed DramRecommendationCheckedPack = "installed"
+
+	// An added pack pinned to a version.
+	DramRecommendationCheckedPack_Pinned DramRecommendationCheckedPack = "pinned"
+
+	// A pack read from a folder with `--local-pack`.
+	DramRecommendationCheckedPack_Local DramRecommendationCheckedPack = "local"
+
+	// A recommendation saved before the pack kind was recorded.
+	DramRecommendationCheckedPack_Unknown DramRecommendationCheckedPack = "unknown"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedPack values.
+func (v DramRecommendationCheckedPack) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedPack_Builtin,
+		DramRecommendationCheckedPack_Installed,
+		DramRecommendationCheckedPack_Pinned,
+		DramRecommendationCheckedPack_Local,
+		DramRecommendationCheckedPack_Unknown:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedKind string
+
+const (
+	DramRecommendationCheckedKind_Script       DramRecommendationCheckedKind = "script"
+	DramRecommendationCheckedKind_Skill        DramRecommendationCheckedKind = "skill"
+	DramRecommendationCheckedKind_Config       DramRecommendationCheckedKind = "config"
+	DramRecommendationCheckedKind_Instructions DramRecommendationCheckedKind = "instructions"
+	DramRecommendationCheckedKind_Model        DramRecommendationCheckedKind = "model"
+
+	// The recommendation has no tag.
+	DramRecommendationCheckedKind_None DramRecommendationCheckedKind = "none"
+
+	// A tag an added pack names.
+	DramRecommendationCheckedKind_Other DramRecommendationCheckedKind = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedKind values.
+func (v DramRecommendationCheckedKind) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedKind_Script,
+		DramRecommendationCheckedKind_Skill,
+		DramRecommendationCheckedKind_Config,
+		DramRecommendationCheckedKind_Instructions,
+		DramRecommendationCheckedKind_Model,
+		DramRecommendationCheckedKind_None,
+		DramRecommendationCheckedKind_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedSignal string
+
+const (
+	DramRecommendationCheckedSignal_None                 DramRecommendationCheckedSignal = "none"
+	DramRecommendationCheckedSignal_Skill                DramRecommendationCheckedSignal = "skill"
+	DramRecommendationCheckedSignal_Tool                 DramRecommendationCheckedSignal = "tool"
+	DramRecommendationCheckedSignal_Shell                DramRecommendationCheckedSignal = "shell"
+	DramRecommendationCheckedSignal_ToolError            DramRecommendationCheckedSignal = "tool-error"
+	DramRecommendationCheckedSignal_Declined             DramRecommendationCheckedSignal = "declined"
+	DramRecommendationCheckedSignal_BackgroundUnseen     DramRecommendationCheckedSignal = "background-unseen"
+	DramRecommendationCheckedSignal_FollowupChangesFiles DramRecommendationCheckedSignal = "followup-changes-files"
+	DramRecommendationCheckedSignal_Model                DramRecommendationCheckedSignal = "model"
+	DramRecommendationCheckedSignal_ModelSwitch          DramRecommendationCheckedSignal = "model-switch"
+	DramRecommendationCheckedSignal_Context              DramRecommendationCheckedSignal = "context"
+	DramRecommendationCheckedSignal_Compaction           DramRecommendationCheckedSignal = "compaction"
+	DramRecommendationCheckedSignal_CacheRebuild         DramRecommendationCheckedSignal = "cache-rebuild"
+	DramRecommendationCheckedSignal_Job                  DramRecommendationCheckedSignal = "job"
+	DramRecommendationCheckedSignal_Project              DramRecommendationCheckedSignal = "project"
+	DramRecommendationCheckedSignal_ShortPrompt          DramRecommendationCheckedSignal = "short-prompt"
+	DramRecommendationCheckedSignal_CommandOnly          DramRecommendationCheckedSignal = "command-only"
+	DramRecommendationCheckedSignal_Redo                 DramRecommendationCheckedSignal = "redo"
+	DramRecommendationCheckedSignal_Other                DramRecommendationCheckedSignal = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedSignal values.
+func (v DramRecommendationCheckedSignal) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedSignal_None,
+		DramRecommendationCheckedSignal_Skill,
+		DramRecommendationCheckedSignal_Tool,
+		DramRecommendationCheckedSignal_Shell,
+		DramRecommendationCheckedSignal_ToolError,
+		DramRecommendationCheckedSignal_Declined,
+		DramRecommendationCheckedSignal_BackgroundUnseen,
+		DramRecommendationCheckedSignal_FollowupChangesFiles,
+		DramRecommendationCheckedSignal_Model,
+		DramRecommendationCheckedSignal_ModelSwitch,
+		DramRecommendationCheckedSignal_Context,
+		DramRecommendationCheckedSignal_Compaction,
+		DramRecommendationCheckedSignal_CacheRebuild,
+		DramRecommendationCheckedSignal_Job,
+		DramRecommendationCheckedSignal_Project,
+		DramRecommendationCheckedSignal_ShortPrompt,
+		DramRecommendationCheckedSignal_CommandOnly,
+		DramRecommendationCheckedSignal_Redo,
+		DramRecommendationCheckedSignal_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedDaysSinceFix string
+
+const (
+	DramRecommendationCheckedDaysSinceFix_Unknown    DramRecommendationCheckedDaysSinceFix = "unknown"
+	DramRecommendationCheckedDaysSinceFix_Under1D    DramRecommendationCheckedDaysSinceFix = "under-1d"
+	DramRecommendationCheckedDaysSinceFix_Under3D    DramRecommendationCheckedDaysSinceFix = "under-3d"
+	DramRecommendationCheckedDaysSinceFix_Under7D    DramRecommendationCheckedDaysSinceFix = "under-7d"
+	DramRecommendationCheckedDaysSinceFix_Under14D   DramRecommendationCheckedDaysSinceFix = "under-14d"
+	DramRecommendationCheckedDaysSinceFix_Under30D   DramRecommendationCheckedDaysSinceFix = "under-30d"
+	DramRecommendationCheckedDaysSinceFix_AtLeast30D DramRecommendationCheckedDaysSinceFix = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedDaysSinceFix values.
+func (v DramRecommendationCheckedDaysSinceFix) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedDaysSinceFix_Unknown,
+		DramRecommendationCheckedDaysSinceFix_Under1D,
+		DramRecommendationCheckedDaysSinceFix_Under3D,
+		DramRecommendationCheckedDaysSinceFix_Under7D,
+		DramRecommendationCheckedDaysSinceFix_Under14D,
+		DramRecommendationCheckedDaysSinceFix_Under30D,
+		DramRecommendationCheckedDaysSinceFix_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedSinceFirstSetup string
+
+const (
+	DramRecommendationCheckedSinceFirstSetup_Unknown    DramRecommendationCheckedSinceFirstSetup = "unknown"
+	DramRecommendationCheckedSinceFirstSetup_Under1H    DramRecommendationCheckedSinceFirstSetup = "under-1h"
+	DramRecommendationCheckedSinceFirstSetup_Under4H    DramRecommendationCheckedSinceFirstSetup = "under-4h"
+	DramRecommendationCheckedSinceFirstSetup_Under1D    DramRecommendationCheckedSinceFirstSetup = "under-1d"
+	DramRecommendationCheckedSinceFirstSetup_Under3D    DramRecommendationCheckedSinceFirstSetup = "under-3d"
+	DramRecommendationCheckedSinceFirstSetup_Under7D    DramRecommendationCheckedSinceFirstSetup = "under-7d"
+	DramRecommendationCheckedSinceFirstSetup_Under14D   DramRecommendationCheckedSinceFirstSetup = "under-14d"
+	DramRecommendationCheckedSinceFirstSetup_Under30D   DramRecommendationCheckedSinceFirstSetup = "under-30d"
+	DramRecommendationCheckedSinceFirstSetup_AtLeast30D DramRecommendationCheckedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedSinceFirstSetup values.
+func (v DramRecommendationCheckedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedSinceFirstSetup_Unknown,
+		DramRecommendationCheckedSinceFirstSetup_Under1H,
+		DramRecommendationCheckedSinceFirstSetup_Under4H,
+		DramRecommendationCheckedSinceFirstSetup_Under1D,
+		DramRecommendationCheckedSinceFirstSetup_Under3D,
+		DramRecommendationCheckedSinceFirstSetup_Under7D,
+		DramRecommendationCheckedSinceFirstSetup_Under14D,
+		DramRecommendationCheckedSinceFirstSetup_Under30D,
+		DramRecommendationCheckedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramRecommendationCheckedClient_Cli DramRecommendationCheckedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramRecommendationCheckedClient_ClaudeCode DramRecommendationCheckedClient = "claude-code"
+
+	// Another wrapper.
+	DramRecommendationCheckedClient_Other DramRecommendationCheckedClient = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedClient values.
+func (v DramRecommendationCheckedClient) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedClient_Cli,
+		DramRecommendationCheckedClient_ClaudeCode,
+		DramRecommendationCheckedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramRecommendationCheckedInstallMethod_Plugin DramRecommendationCheckedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramRecommendationCheckedInstallMethod_LocalBin DramRecommendationCheckedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramRecommendationCheckedInstallMethod_Go DramRecommendationCheckedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramRecommendationCheckedInstallMethod_Checkout DramRecommendationCheckedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramRecommendationCheckedInstallMethod_Other DramRecommendationCheckedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedInstallMethod values.
+func (v DramRecommendationCheckedInstallMethod) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedInstallMethod_Plugin,
+		DramRecommendationCheckedInstallMethod_LocalBin,
+		DramRecommendationCheckedInstallMethod_Go,
+		DramRecommendationCheckedInstallMethod_Checkout,
+		DramRecommendationCheckedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedOs string
+
+const (
+	DramRecommendationCheckedOs_Darwin  DramRecommendationCheckedOs = "darwin"
+	DramRecommendationCheckedOs_Linux   DramRecommendationCheckedOs = "linux"
+	DramRecommendationCheckedOs_Windows DramRecommendationCheckedOs = "windows"
+	DramRecommendationCheckedOs_Other   DramRecommendationCheckedOs = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedOs values.
+func (v DramRecommendationCheckedOs) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedOs_Darwin,
+		DramRecommendationCheckedOs_Linux,
+		DramRecommendationCheckedOs_Windows,
+		DramRecommendationCheckedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCheckedCaller string
+
+const (
+	DramRecommendationCheckedCaller_Dram DramRecommendationCheckedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramRecommendationCheckedCaller values.
+func (v DramRecommendationCheckedCaller) Valid() bool {
+	switch v {
+	case DramRecommendationCheckedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramRecommendationCreatedProperties holds properties for the dram-recommendation-created event.
+type DramRecommendationCreatedProperties struct {
+	// How the recommendation's pack reached this machine.
+	Pack DramRecommendationCreatedPack `json:"pack"`
+
+	// The pack's id, as `owner/name`. Sent for every pack, including ones the user
+	// added.
+	PackId *string `json:"packId,omitempty"`
+
+	// The pack's version, e.g. `0.1.0`, so a change can be traced to the pack
+	// release that caused it.
+	PackVersion *string `json:"packVersion,omitempty"`
+
+	// The pattern's id, as `owner/name`.
+	PatternId *string `json:"patternId,omitempty"`
+
+	// The recommendation's tag.
+	Kind DramRecommendationCreatedKind `json:"kind"`
+
+	// Time since the first `dram setup` on this install, bucketed.
+	SinceFirstSetup DramRecommendationCreatedSinceFirstSetup `json:"sinceFirstSetup"`
+
+	// Whether a fix of the same pattern was confirmed before.
+	AfterConfirmedFix bool `json:"afterConfirmedFix"`
+
+	// The recommendation's id: a one-way hash salted with a secret kept on the
+	// user's machine. Joins one recommendation's events.
+	RecId *string `json:"recId,omitempty"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramRecommendationCreatedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramRecommendationCreatedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramRecommendationCreatedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramRecommendationCreatedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramRecommendationCreated tracks the dram-recommendation-created event.
+//
+// Fired when a refresh finds a new recommendation.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramRecommendationCreated(ctx context.Context, client AnalyticsClient, props DramRecommendationCreatedProperties) error {
+	return client.Track(ctx, EventDramRecommendationCreated, props)
+}
+
+type DramRecommendationCreatedPack string
+
+const (
+	// A pack that ships with Dram.
+	DramRecommendationCreatedPack_Builtin DramRecommendationCreatedPack = "builtin"
+
+	// A pack the user added from a registry or repository.
+	DramRecommendationCreatedPack_Installed DramRecommendationCreatedPack = "installed"
+
+	// An added pack pinned to a version.
+	DramRecommendationCreatedPack_Pinned DramRecommendationCreatedPack = "pinned"
+
+	// A pack read from a folder with `--local-pack`.
+	DramRecommendationCreatedPack_Local DramRecommendationCreatedPack = "local"
+
+	// A recommendation saved before the pack kind was recorded.
+	DramRecommendationCreatedPack_Unknown DramRecommendationCreatedPack = "unknown"
+)
+
+// Valid reports whether v is one of the DramRecommendationCreatedPack values.
+func (v DramRecommendationCreatedPack) Valid() bool {
+	switch v {
+	case DramRecommendationCreatedPack_Builtin,
+		DramRecommendationCreatedPack_Installed,
+		DramRecommendationCreatedPack_Pinned,
+		DramRecommendationCreatedPack_Local,
+		DramRecommendationCreatedPack_Unknown:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCreatedKind string
+
+const (
+	DramRecommendationCreatedKind_Script       DramRecommendationCreatedKind = "script"
+	DramRecommendationCreatedKind_Skill        DramRecommendationCreatedKind = "skill"
+	DramRecommendationCreatedKind_Config       DramRecommendationCreatedKind = "config"
+	DramRecommendationCreatedKind_Instructions DramRecommendationCreatedKind = "instructions"
+	DramRecommendationCreatedKind_Model        DramRecommendationCreatedKind = "model"
+
+	// The recommendation has no tag.
+	DramRecommendationCreatedKind_None DramRecommendationCreatedKind = "none"
+
+	// A tag an added pack names.
+	DramRecommendationCreatedKind_Other DramRecommendationCreatedKind = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCreatedKind values.
+func (v DramRecommendationCreatedKind) Valid() bool {
+	switch v {
+	case DramRecommendationCreatedKind_Script,
+		DramRecommendationCreatedKind_Skill,
+		DramRecommendationCreatedKind_Config,
+		DramRecommendationCreatedKind_Instructions,
+		DramRecommendationCreatedKind_Model,
+		DramRecommendationCreatedKind_None,
+		DramRecommendationCreatedKind_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCreatedSinceFirstSetup string
+
+const (
+	DramRecommendationCreatedSinceFirstSetup_Unknown    DramRecommendationCreatedSinceFirstSetup = "unknown"
+	DramRecommendationCreatedSinceFirstSetup_Under1H    DramRecommendationCreatedSinceFirstSetup = "under-1h"
+	DramRecommendationCreatedSinceFirstSetup_Under4H    DramRecommendationCreatedSinceFirstSetup = "under-4h"
+	DramRecommendationCreatedSinceFirstSetup_Under1D    DramRecommendationCreatedSinceFirstSetup = "under-1d"
+	DramRecommendationCreatedSinceFirstSetup_Under3D    DramRecommendationCreatedSinceFirstSetup = "under-3d"
+	DramRecommendationCreatedSinceFirstSetup_Under7D    DramRecommendationCreatedSinceFirstSetup = "under-7d"
+	DramRecommendationCreatedSinceFirstSetup_Under14D   DramRecommendationCreatedSinceFirstSetup = "under-14d"
+	DramRecommendationCreatedSinceFirstSetup_Under30D   DramRecommendationCreatedSinceFirstSetup = "under-30d"
+	DramRecommendationCreatedSinceFirstSetup_AtLeast30D DramRecommendationCreatedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRecommendationCreatedSinceFirstSetup values.
+func (v DramRecommendationCreatedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramRecommendationCreatedSinceFirstSetup_Unknown,
+		DramRecommendationCreatedSinceFirstSetup_Under1H,
+		DramRecommendationCreatedSinceFirstSetup_Under4H,
+		DramRecommendationCreatedSinceFirstSetup_Under1D,
+		DramRecommendationCreatedSinceFirstSetup_Under3D,
+		DramRecommendationCreatedSinceFirstSetup_Under7D,
+		DramRecommendationCreatedSinceFirstSetup_Under14D,
+		DramRecommendationCreatedSinceFirstSetup_Under30D,
+		DramRecommendationCreatedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCreatedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramRecommendationCreatedClient_Cli DramRecommendationCreatedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramRecommendationCreatedClient_ClaudeCode DramRecommendationCreatedClient = "claude-code"
+
+	// Another wrapper.
+	DramRecommendationCreatedClient_Other DramRecommendationCreatedClient = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCreatedClient values.
+func (v DramRecommendationCreatedClient) Valid() bool {
+	switch v {
+	case DramRecommendationCreatedClient_Cli,
+		DramRecommendationCreatedClient_ClaudeCode,
+		DramRecommendationCreatedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCreatedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramRecommendationCreatedInstallMethod_Plugin DramRecommendationCreatedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramRecommendationCreatedInstallMethod_LocalBin DramRecommendationCreatedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramRecommendationCreatedInstallMethod_Go DramRecommendationCreatedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramRecommendationCreatedInstallMethod_Checkout DramRecommendationCreatedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramRecommendationCreatedInstallMethod_Other DramRecommendationCreatedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCreatedInstallMethod values.
+func (v DramRecommendationCreatedInstallMethod) Valid() bool {
+	switch v {
+	case DramRecommendationCreatedInstallMethod_Plugin,
+		DramRecommendationCreatedInstallMethod_LocalBin,
+		DramRecommendationCreatedInstallMethod_Go,
+		DramRecommendationCreatedInstallMethod_Checkout,
+		DramRecommendationCreatedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCreatedOs string
+
+const (
+	DramRecommendationCreatedOs_Darwin  DramRecommendationCreatedOs = "darwin"
+	DramRecommendationCreatedOs_Linux   DramRecommendationCreatedOs = "linux"
+	DramRecommendationCreatedOs_Windows DramRecommendationCreatedOs = "windows"
+	DramRecommendationCreatedOs_Other   DramRecommendationCreatedOs = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationCreatedOs values.
+func (v DramRecommendationCreatedOs) Valid() bool {
+	switch v {
+	case DramRecommendationCreatedOs_Darwin,
+		DramRecommendationCreatedOs_Linux,
+		DramRecommendationCreatedOs_Windows,
+		DramRecommendationCreatedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationCreatedCaller string
+
+const (
+	DramRecommendationCreatedCaller_Dram DramRecommendationCreatedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramRecommendationCreatedCaller values.
+func (v DramRecommendationCreatedCaller) Valid() bool {
+	switch v {
+	case DramRecommendationCreatedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramRecommendationMeasuredProperties holds properties for the dram-recommendation-measured event.
+type DramRecommendationMeasuredProperties struct {
+	// The recommendation's id: a one-way hash salted with a secret kept on the
+	// user's machine. Joins one recommendation's events.
+	RecId *string `json:"recId,omitempty"`
+
+	// The recommendation's status now.
+	Status DramRecommendationMeasuredStatus `json:"status"`
+
+	// Whether a refresh has confirmed the fix.
+	Confirmed bool `json:"confirmed"`
+
+	// How the recommendation's pack reached this machine.
+	Pack DramRecommendationMeasuredPack `json:"pack"`
+
+	// The pack's id, as `owner/name`. Sent for every pack, including ones the user
+	// added.
+	PackId *string `json:"packId,omitempty"`
+
+	// The pack's version, e.g. `0.1.0`, so a change can be traced to the pack
+	// release that caused it.
+	PackVersion *string `json:"packVersion,omitempty"`
+
+	// The pattern's id, as `owner/name`.
+	PatternId *string `json:"patternId,omitempty"`
+
+	// The recommendation's tag.
+	Kind DramRecommendationMeasuredKind `json:"kind"`
+
+	// What later sessions are read for to tell whether the fix worked. `none`
+	// means no later event can say.
+	Signal DramRecommendationMeasuredSignal `json:"signal"`
+
+	// Days since the status last changed.
+	DaysInStatus int `json:"daysInStatus"`
+
+	// Times the problem was seen since the fix.
+	OccurrencesSince int `json:"occurrencesSince"`
+
+	// Sessions read since the fix.
+	SessionsSince int `json:"sessionsSince"`
+
+	// Times the problem was seen before the fix.
+	OccurrencesBefore int `json:"occurrencesBefore"`
+
+	// Sessions read before the fix.
+	SessionsBefore int `json:"sessionsBefore"`
+
+	// How far the rate must fall, in percent, for the fix to count as working.
+	FallsByPercent int `json:"fallsByPercent"`
+
+	// Sessions to read after the fix before judging it.
+	AfterSessions int `json:"afterSessions"`
+
+	// Time since the first `dram setup` on this install, bucketed.
+	SinceFirstSetup DramRecommendationMeasuredSinceFirstSetup `json:"sinceFirstSetup"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramRecommendationMeasuredClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramRecommendationMeasuredInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramRecommendationMeasuredOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramRecommendationMeasuredCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramRecommendationMeasured tracks the dram-recommendation-measured event.
+//
+// Fired on every refresh for 90 days after a fix, with counts before and since.
+// It judges nothing.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramRecommendationMeasured(ctx context.Context, client AnalyticsClient, props DramRecommendationMeasuredProperties) error {
+	return client.Track(ctx, EventDramRecommendationMeasured, props)
+}
+
+type DramRecommendationMeasuredStatus string
+
+const (
+	DramRecommendationMeasuredStatus_Open       DramRecommendationMeasuredStatus = "open"
+	DramRecommendationMeasuredStatus_InProgress DramRecommendationMeasuredStatus = "in-progress"
+	DramRecommendationMeasuredStatus_Fixed      DramRecommendationMeasuredStatus = "fixed"
+	DramRecommendationMeasuredStatus_Snoozed    DramRecommendationMeasuredStatus = "snoozed"
+	DramRecommendationMeasuredStatus_Dismissed  DramRecommendationMeasuredStatus = "dismissed"
+	DramRecommendationMeasuredStatus_Other      DramRecommendationMeasuredStatus = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredStatus values.
+func (v DramRecommendationMeasuredStatus) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredStatus_Open,
+		DramRecommendationMeasuredStatus_InProgress,
+		DramRecommendationMeasuredStatus_Fixed,
+		DramRecommendationMeasuredStatus_Snoozed,
+		DramRecommendationMeasuredStatus_Dismissed,
+		DramRecommendationMeasuredStatus_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredPack string
+
+const (
+	// A pack that ships with Dram.
+	DramRecommendationMeasuredPack_Builtin DramRecommendationMeasuredPack = "builtin"
+
+	// A pack the user added from a registry or repository.
+	DramRecommendationMeasuredPack_Installed DramRecommendationMeasuredPack = "installed"
+
+	// An added pack pinned to a version.
+	DramRecommendationMeasuredPack_Pinned DramRecommendationMeasuredPack = "pinned"
+
+	// A pack read from a folder with `--local-pack`.
+	DramRecommendationMeasuredPack_Local DramRecommendationMeasuredPack = "local"
+
+	// A recommendation saved before the pack kind was recorded.
+	DramRecommendationMeasuredPack_Unknown DramRecommendationMeasuredPack = "unknown"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredPack values.
+func (v DramRecommendationMeasuredPack) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredPack_Builtin,
+		DramRecommendationMeasuredPack_Installed,
+		DramRecommendationMeasuredPack_Pinned,
+		DramRecommendationMeasuredPack_Local,
+		DramRecommendationMeasuredPack_Unknown:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredKind string
+
+const (
+	DramRecommendationMeasuredKind_Script       DramRecommendationMeasuredKind = "script"
+	DramRecommendationMeasuredKind_Skill        DramRecommendationMeasuredKind = "skill"
+	DramRecommendationMeasuredKind_Config       DramRecommendationMeasuredKind = "config"
+	DramRecommendationMeasuredKind_Instructions DramRecommendationMeasuredKind = "instructions"
+	DramRecommendationMeasuredKind_Model        DramRecommendationMeasuredKind = "model"
+
+	// The recommendation has no tag.
+	DramRecommendationMeasuredKind_None DramRecommendationMeasuredKind = "none"
+
+	// A tag an added pack names.
+	DramRecommendationMeasuredKind_Other DramRecommendationMeasuredKind = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredKind values.
+func (v DramRecommendationMeasuredKind) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredKind_Script,
+		DramRecommendationMeasuredKind_Skill,
+		DramRecommendationMeasuredKind_Config,
+		DramRecommendationMeasuredKind_Instructions,
+		DramRecommendationMeasuredKind_Model,
+		DramRecommendationMeasuredKind_None,
+		DramRecommendationMeasuredKind_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredSignal string
+
+const (
+	DramRecommendationMeasuredSignal_None                 DramRecommendationMeasuredSignal = "none"
+	DramRecommendationMeasuredSignal_Skill                DramRecommendationMeasuredSignal = "skill"
+	DramRecommendationMeasuredSignal_Tool                 DramRecommendationMeasuredSignal = "tool"
+	DramRecommendationMeasuredSignal_Shell                DramRecommendationMeasuredSignal = "shell"
+	DramRecommendationMeasuredSignal_ToolError            DramRecommendationMeasuredSignal = "tool-error"
+	DramRecommendationMeasuredSignal_Declined             DramRecommendationMeasuredSignal = "declined"
+	DramRecommendationMeasuredSignal_BackgroundUnseen     DramRecommendationMeasuredSignal = "background-unseen"
+	DramRecommendationMeasuredSignal_FollowupChangesFiles DramRecommendationMeasuredSignal = "followup-changes-files"
+	DramRecommendationMeasuredSignal_Model                DramRecommendationMeasuredSignal = "model"
+	DramRecommendationMeasuredSignal_ModelSwitch          DramRecommendationMeasuredSignal = "model-switch"
+	DramRecommendationMeasuredSignal_Context              DramRecommendationMeasuredSignal = "context"
+	DramRecommendationMeasuredSignal_Compaction           DramRecommendationMeasuredSignal = "compaction"
+	DramRecommendationMeasuredSignal_CacheRebuild         DramRecommendationMeasuredSignal = "cache-rebuild"
+	DramRecommendationMeasuredSignal_Job                  DramRecommendationMeasuredSignal = "job"
+	DramRecommendationMeasuredSignal_Project              DramRecommendationMeasuredSignal = "project"
+	DramRecommendationMeasuredSignal_ShortPrompt          DramRecommendationMeasuredSignal = "short-prompt"
+	DramRecommendationMeasuredSignal_CommandOnly          DramRecommendationMeasuredSignal = "command-only"
+	DramRecommendationMeasuredSignal_Redo                 DramRecommendationMeasuredSignal = "redo"
+	DramRecommendationMeasuredSignal_Other                DramRecommendationMeasuredSignal = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredSignal values.
+func (v DramRecommendationMeasuredSignal) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredSignal_None,
+		DramRecommendationMeasuredSignal_Skill,
+		DramRecommendationMeasuredSignal_Tool,
+		DramRecommendationMeasuredSignal_Shell,
+		DramRecommendationMeasuredSignal_ToolError,
+		DramRecommendationMeasuredSignal_Declined,
+		DramRecommendationMeasuredSignal_BackgroundUnseen,
+		DramRecommendationMeasuredSignal_FollowupChangesFiles,
+		DramRecommendationMeasuredSignal_Model,
+		DramRecommendationMeasuredSignal_ModelSwitch,
+		DramRecommendationMeasuredSignal_Context,
+		DramRecommendationMeasuredSignal_Compaction,
+		DramRecommendationMeasuredSignal_CacheRebuild,
+		DramRecommendationMeasuredSignal_Job,
+		DramRecommendationMeasuredSignal_Project,
+		DramRecommendationMeasuredSignal_ShortPrompt,
+		DramRecommendationMeasuredSignal_CommandOnly,
+		DramRecommendationMeasuredSignal_Redo,
+		DramRecommendationMeasuredSignal_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredSinceFirstSetup string
+
+const (
+	DramRecommendationMeasuredSinceFirstSetup_Unknown    DramRecommendationMeasuredSinceFirstSetup = "unknown"
+	DramRecommendationMeasuredSinceFirstSetup_Under1H    DramRecommendationMeasuredSinceFirstSetup = "under-1h"
+	DramRecommendationMeasuredSinceFirstSetup_Under4H    DramRecommendationMeasuredSinceFirstSetup = "under-4h"
+	DramRecommendationMeasuredSinceFirstSetup_Under1D    DramRecommendationMeasuredSinceFirstSetup = "under-1d"
+	DramRecommendationMeasuredSinceFirstSetup_Under3D    DramRecommendationMeasuredSinceFirstSetup = "under-3d"
+	DramRecommendationMeasuredSinceFirstSetup_Under7D    DramRecommendationMeasuredSinceFirstSetup = "under-7d"
+	DramRecommendationMeasuredSinceFirstSetup_Under14D   DramRecommendationMeasuredSinceFirstSetup = "under-14d"
+	DramRecommendationMeasuredSinceFirstSetup_Under30D   DramRecommendationMeasuredSinceFirstSetup = "under-30d"
+	DramRecommendationMeasuredSinceFirstSetup_AtLeast30D DramRecommendationMeasuredSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredSinceFirstSetup values.
+func (v DramRecommendationMeasuredSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredSinceFirstSetup_Unknown,
+		DramRecommendationMeasuredSinceFirstSetup_Under1H,
+		DramRecommendationMeasuredSinceFirstSetup_Under4H,
+		DramRecommendationMeasuredSinceFirstSetup_Under1D,
+		DramRecommendationMeasuredSinceFirstSetup_Under3D,
+		DramRecommendationMeasuredSinceFirstSetup_Under7D,
+		DramRecommendationMeasuredSinceFirstSetup_Under14D,
+		DramRecommendationMeasuredSinceFirstSetup_Under30D,
+		DramRecommendationMeasuredSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredClient string
+
+const (
+	// Run by hand in a terminal.
+	DramRecommendationMeasuredClient_Cli DramRecommendationMeasuredClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramRecommendationMeasuredClient_ClaudeCode DramRecommendationMeasuredClient = "claude-code"
+
+	// Another wrapper.
+	DramRecommendationMeasuredClient_Other DramRecommendationMeasuredClient = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredClient values.
+func (v DramRecommendationMeasuredClient) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredClient_Cli,
+		DramRecommendationMeasuredClient_ClaudeCode,
+		DramRecommendationMeasuredClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramRecommendationMeasuredInstallMethod_Plugin DramRecommendationMeasuredInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramRecommendationMeasuredInstallMethod_LocalBin DramRecommendationMeasuredInstallMethod = "local-bin"
+
+	// `go install`.
+	DramRecommendationMeasuredInstallMethod_Go DramRecommendationMeasuredInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramRecommendationMeasuredInstallMethod_Checkout DramRecommendationMeasuredInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramRecommendationMeasuredInstallMethod_Other DramRecommendationMeasuredInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredInstallMethod values.
+func (v DramRecommendationMeasuredInstallMethod) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredInstallMethod_Plugin,
+		DramRecommendationMeasuredInstallMethod_LocalBin,
+		DramRecommendationMeasuredInstallMethod_Go,
+		DramRecommendationMeasuredInstallMethod_Checkout,
+		DramRecommendationMeasuredInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredOs string
+
+const (
+	DramRecommendationMeasuredOs_Darwin  DramRecommendationMeasuredOs = "darwin"
+	DramRecommendationMeasuredOs_Linux   DramRecommendationMeasuredOs = "linux"
+	DramRecommendationMeasuredOs_Windows DramRecommendationMeasuredOs = "windows"
+	DramRecommendationMeasuredOs_Other   DramRecommendationMeasuredOs = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredOs values.
+func (v DramRecommendationMeasuredOs) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredOs_Darwin,
+		DramRecommendationMeasuredOs_Linux,
+		DramRecommendationMeasuredOs_Windows,
+		DramRecommendationMeasuredOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationMeasuredCaller string
+
+const (
+	DramRecommendationMeasuredCaller_Dram DramRecommendationMeasuredCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramRecommendationMeasuredCaller values.
+func (v DramRecommendationMeasuredCaller) Valid() bool {
+	switch v {
+	case DramRecommendationMeasuredCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramRecommendationsViewedProperties holds properties for the dram-recommendations-viewed event.
+type DramRecommendationsViewedProperties struct {
+	// Where the list was opened.
+	View DramRecommendationsViewedView `json:"view"`
+
+	// What opened it.
+	OpenedBy DramRecommendationsViewedOpenedBy `json:"openedBy"`
+
+	// Open recommendations in the list.
+	OpenCount int `json:"openCount"`
+
+	// Whether the list is older than the latest run.
+	Stale bool `json:"stale"`
+
+	// Time since the first `dram setup` on this install, bucketed.
+	SinceFirstSetup DramRecommendationsViewedSinceFirstSetup `json:"sinceFirstSetup"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramRecommendationsViewedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramRecommendationsViewedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramRecommendationsViewedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramRecommendationsViewedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramRecommendationsViewed tracks the dram-recommendations-viewed event.
+//
+// Fired when the user opens the list of recommendations. Background reads are
+// not counted.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramRecommendationsViewed(ctx context.Context, client AnalyticsClient, props DramRecommendationsViewedProperties) error {
+	return client.Track(ctx, EventDramRecommendationsViewed, props)
+}
+
+type DramRecommendationsViewedView string
+
+const (
+	// A `dram recs` command. The plugin's actions run commands, so they read
+	// command with client `claude-code`.
+	DramRecommendationsViewedView_Command DramRecommendationsViewedView = "command"
+
+	// The terminal browser over the recommendations.
+	DramRecommendationsViewedView_Browser DramRecommendationsViewedView = "browser"
+
+	// The Claude Code plugin's summary.
+	DramRecommendationsViewedView_Plugin DramRecommendationsViewedView = "plugin"
+)
+
+// Valid reports whether v is one of the DramRecommendationsViewedView values.
+func (v DramRecommendationsViewedView) Valid() bool {
+	switch v {
+	case DramRecommendationsViewedView_Command,
+		DramRecommendationsViewedView_Browser,
+		DramRecommendationsViewedView_Plugin:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationsViewedOpenedBy string
+
+const (
+	// The user.
+	DramRecommendationsViewedOpenedBy_Person DramRecommendationsViewedOpenedBy = "person"
+
+	// The agent, because the user asked it.
+	DramRecommendationsViewedOpenedBy_Agent DramRecommendationsViewedOpenedBy = "agent"
+
+	// The plugin's hint.
+	DramRecommendationsViewedOpenedBy_Hint DramRecommendationsViewedOpenedBy = "hint"
+
+	// `dram run`, after finding something.
+	DramRecommendationsViewedOpenedBy_Run DramRecommendationsViewedOpenedBy = "run"
+)
+
+// Valid reports whether v is one of the DramRecommendationsViewedOpenedBy values.
+func (v DramRecommendationsViewedOpenedBy) Valid() bool {
+	switch v {
+	case DramRecommendationsViewedOpenedBy_Person,
+		DramRecommendationsViewedOpenedBy_Agent,
+		DramRecommendationsViewedOpenedBy_Hint,
+		DramRecommendationsViewedOpenedBy_Run:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationsViewedSinceFirstSetup string
+
+const (
+	DramRecommendationsViewedSinceFirstSetup_Unknown    DramRecommendationsViewedSinceFirstSetup = "unknown"
+	DramRecommendationsViewedSinceFirstSetup_Under1H    DramRecommendationsViewedSinceFirstSetup = "under-1h"
+	DramRecommendationsViewedSinceFirstSetup_Under4H    DramRecommendationsViewedSinceFirstSetup = "under-4h"
+	DramRecommendationsViewedSinceFirstSetup_Under1D    DramRecommendationsViewedSinceFirstSetup = "under-1d"
+	DramRecommendationsViewedSinceFirstSetup_Under3D    DramRecommendationsViewedSinceFirstSetup = "under-3d"
+	DramRecommendationsViewedSinceFirstSetup_Under7D    DramRecommendationsViewedSinceFirstSetup = "under-7d"
+	DramRecommendationsViewedSinceFirstSetup_Under14D   DramRecommendationsViewedSinceFirstSetup = "under-14d"
+	DramRecommendationsViewedSinceFirstSetup_Under30D   DramRecommendationsViewedSinceFirstSetup = "under-30d"
+	DramRecommendationsViewedSinceFirstSetup_AtLeast30D DramRecommendationsViewedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRecommendationsViewedSinceFirstSetup values.
+func (v DramRecommendationsViewedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramRecommendationsViewedSinceFirstSetup_Unknown,
+		DramRecommendationsViewedSinceFirstSetup_Under1H,
+		DramRecommendationsViewedSinceFirstSetup_Under4H,
+		DramRecommendationsViewedSinceFirstSetup_Under1D,
+		DramRecommendationsViewedSinceFirstSetup_Under3D,
+		DramRecommendationsViewedSinceFirstSetup_Under7D,
+		DramRecommendationsViewedSinceFirstSetup_Under14D,
+		DramRecommendationsViewedSinceFirstSetup_Under30D,
+		DramRecommendationsViewedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationsViewedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramRecommendationsViewedClient_Cli DramRecommendationsViewedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramRecommendationsViewedClient_ClaudeCode DramRecommendationsViewedClient = "claude-code"
+
+	// Another wrapper.
+	DramRecommendationsViewedClient_Other DramRecommendationsViewedClient = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationsViewedClient values.
+func (v DramRecommendationsViewedClient) Valid() bool {
+	switch v {
+	case DramRecommendationsViewedClient_Cli,
+		DramRecommendationsViewedClient_ClaudeCode,
+		DramRecommendationsViewedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationsViewedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramRecommendationsViewedInstallMethod_Plugin DramRecommendationsViewedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramRecommendationsViewedInstallMethod_LocalBin DramRecommendationsViewedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramRecommendationsViewedInstallMethod_Go DramRecommendationsViewedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramRecommendationsViewedInstallMethod_Checkout DramRecommendationsViewedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramRecommendationsViewedInstallMethod_Other DramRecommendationsViewedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationsViewedInstallMethod values.
+func (v DramRecommendationsViewedInstallMethod) Valid() bool {
+	switch v {
+	case DramRecommendationsViewedInstallMethod_Plugin,
+		DramRecommendationsViewedInstallMethod_LocalBin,
+		DramRecommendationsViewedInstallMethod_Go,
+		DramRecommendationsViewedInstallMethod_Checkout,
+		DramRecommendationsViewedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationsViewedOs string
+
+const (
+	DramRecommendationsViewedOs_Darwin  DramRecommendationsViewedOs = "darwin"
+	DramRecommendationsViewedOs_Linux   DramRecommendationsViewedOs = "linux"
+	DramRecommendationsViewedOs_Windows DramRecommendationsViewedOs = "windows"
+	DramRecommendationsViewedOs_Other   DramRecommendationsViewedOs = "other"
+)
+
+// Valid reports whether v is one of the DramRecommendationsViewedOs values.
+func (v DramRecommendationsViewedOs) Valid() bool {
+	switch v {
+	case DramRecommendationsViewedOs_Darwin,
+		DramRecommendationsViewedOs_Linux,
+		DramRecommendationsViewedOs_Windows,
+		DramRecommendationsViewedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramRecommendationsViewedCaller string
+
+const (
+	DramRecommendationsViewedCaller_Dram DramRecommendationsViewedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramRecommendationsViewedCaller values.
+func (v DramRecommendationsViewedCaller) Valid() bool {
+	switch v {
+	case DramRecommendationsViewedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramReportViewedProperties holds properties for the dram-report-viewed event.
+type DramReportViewedProperties struct {
+	// How the report was asked for.
+	Format DramReportViewedFormat `json:"format"`
+
+	// True when opened from the weekly notification. Not sent by current versions.
+	FromNotification *bool `json:"fromNotification,omitempty"`
+
+	// True when the agent opened the plugin's summary because the user asked it,
+	// rather than the user running `/dram`.
+	FromAgent bool `json:"fromAgent"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramReportViewedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramReportViewedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramReportViewedSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramReportViewedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramReportViewedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramReportViewed tracks the dram-report-viewed event.
+//
+// Fired when the user runs `dram report`, opens a report from a notification,
+// or opens the summary in the Claude Code plugin. The plugin's background reads
+// are not counted.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramReportViewed(ctx context.Context, client AnalyticsClient, props DramReportViewedProperties) error {
+	return client.Track(ctx, EventDramReportViewed, props)
+}
+
+type DramReportViewedFormat string
+
+const (
+	// Printed, or saved with `--output`.
+	DramReportViewedFormat_Terminal DramReportViewedFormat = "terminal"
+
+	// Opened in a browser.
+	DramReportViewedFormat_Html DramReportViewedFormat = "html"
+
+	// JSON, from `--json`.
+	DramReportViewedFormat_Json DramReportViewedFormat = "json"
+
+	// The Claude Code plugin's summary.
+	DramReportViewedFormat_Plugin DramReportViewedFormat = "plugin"
+)
+
+// Valid reports whether v is one of the DramReportViewedFormat values.
+func (v DramReportViewedFormat) Valid() bool {
+	switch v {
+	case DramReportViewedFormat_Terminal,
+		DramReportViewedFormat_Html,
+		DramReportViewedFormat_Json,
+		DramReportViewedFormat_Plugin:
+		return true
+	}
+	return false
+}
+
+type DramReportViewedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramReportViewedClient_Cli DramReportViewedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramReportViewedClient_ClaudeCode DramReportViewedClient = "claude-code"
+
+	// Another wrapper.
+	DramReportViewedClient_Other DramReportViewedClient = "other"
+)
+
+// Valid reports whether v is one of the DramReportViewedClient values.
+func (v DramReportViewedClient) Valid() bool {
+	switch v {
+	case DramReportViewedClient_Cli,
+		DramReportViewedClient_ClaudeCode,
+		DramReportViewedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramReportViewedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramReportViewedInstallMethod_Plugin DramReportViewedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramReportViewedInstallMethod_LocalBin DramReportViewedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramReportViewedInstallMethod_Go DramReportViewedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramReportViewedInstallMethod_Checkout DramReportViewedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramReportViewedInstallMethod_Other DramReportViewedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramReportViewedInstallMethod values.
+func (v DramReportViewedInstallMethod) Valid() bool {
+	switch v {
+	case DramReportViewedInstallMethod_Plugin,
+		DramReportViewedInstallMethod_LocalBin,
+		DramReportViewedInstallMethod_Go,
+		DramReportViewedInstallMethod_Checkout,
+		DramReportViewedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramReportViewedSinceFirstSetup string
+
+const (
+	DramReportViewedSinceFirstSetup_Unknown    DramReportViewedSinceFirstSetup = "unknown"
+	DramReportViewedSinceFirstSetup_Under1H    DramReportViewedSinceFirstSetup = "under-1h"
+	DramReportViewedSinceFirstSetup_Under4H    DramReportViewedSinceFirstSetup = "under-4h"
+	DramReportViewedSinceFirstSetup_Under1D    DramReportViewedSinceFirstSetup = "under-1d"
+	DramReportViewedSinceFirstSetup_Under3D    DramReportViewedSinceFirstSetup = "under-3d"
+	DramReportViewedSinceFirstSetup_Under7D    DramReportViewedSinceFirstSetup = "under-7d"
+	DramReportViewedSinceFirstSetup_Under14D   DramReportViewedSinceFirstSetup = "under-14d"
+	DramReportViewedSinceFirstSetup_Under30D   DramReportViewedSinceFirstSetup = "under-30d"
+	DramReportViewedSinceFirstSetup_AtLeast30D DramReportViewedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramReportViewedSinceFirstSetup values.
+func (v DramReportViewedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramReportViewedSinceFirstSetup_Unknown,
+		DramReportViewedSinceFirstSetup_Under1H,
+		DramReportViewedSinceFirstSetup_Under4H,
+		DramReportViewedSinceFirstSetup_Under1D,
+		DramReportViewedSinceFirstSetup_Under3D,
+		DramReportViewedSinceFirstSetup_Under7D,
+		DramReportViewedSinceFirstSetup_Under14D,
+		DramReportViewedSinceFirstSetup_Under30D,
+		DramReportViewedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramReportViewedOs string
+
+const (
+	DramReportViewedOs_Darwin  DramReportViewedOs = "darwin"
+	DramReportViewedOs_Linux   DramReportViewedOs = "linux"
+	DramReportViewedOs_Windows DramReportViewedOs = "windows"
+	DramReportViewedOs_Other   DramReportViewedOs = "other"
+)
+
+// Valid reports whether v is one of the DramReportViewedOs values.
+func (v DramReportViewedOs) Valid() bool {
+	switch v {
+	case DramReportViewedOs_Darwin,
+		DramReportViewedOs_Linux,
+		DramReportViewedOs_Windows,
+		DramReportViewedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramReportViewedCaller string
+
+const (
+	DramReportViewedCaller_Dram DramReportViewedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramReportViewedCaller values.
+func (v DramReportViewedCaller) Valid() bool {
+	switch v {
+	case DramReportViewedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramRunCompletedProperties holds properties for the dram-run-completed event.
+type DramRunCompletedProperties struct {
+	// What started the run.
+	Trigger DramRunCompletedTrigger `json:"trigger"`
+
+	// How long the run took, in seconds.
+	DurationSeconds int `json:"durationSeconds"`
+
+	// Sessions reviewed, bucketed.
+	SessionCount DramRunCompletedSessionCount `json:"sessionCount"`
+
+	// Why the run stopped.
+	StopReason DramRunCompletedStopReason `json:"stopReason"`
+
+	// True when the run made no model call by design. A run whose calls were all
+	// stopped says so in `stopReason` and `errorClass` instead.
+	NoModel bool `json:"noModel"`
+
+	// Model calls this command made. A call the agent refused for a limit is not
+	// counted. Absent from older versions.
+	ModelCalls *int `json:"modelCalls,omitempty"`
+
+	// Model calls whose agent reported no token counts. Each adds its estimate to
+	// `chargedUsd` and no tokens.
+	EstimatedCalls *int `json:"estimatedCalls,omitempty"`
+
+	// Input tokens over the calls with known counts, cache reads and writes
+	// included.
+	InputTokens *int `json:"inputTokens,omitempty"`
+
+	// Output tokens over the calls with known counts.
+	OutputTokens *int `json:"outputTokens,omitempty"`
+
+	// Input tokens read from the prompt cache.
+	CachedTokens *int `json:"cachedTokens,omitempty"`
+
+	// Input tokens written to the prompt cache.
+	CacheWriteTokens *int `json:"cacheWriteTokens,omitempty"`
+
+	// The calls priced at catalog API rates, in USD. Not a bill: an agent on a
+	// plan is billed by its plan.
+	ChargedUsd *float64 `json:"chargedUsd,omitempty"`
+
+	// What stopped the run, or its refresh, without its message.
+	ErrorClass *DramRunCompletedErrorClass `json:"errorClass,omitempty"`
+
+	// New recommendations the run found.
+	RecsNew *int `json:"recsNew,omitempty"`
+
+	// New recommendations sent no `dram-recommendation-created` event.
+	RecsNewDropped *int `json:"recsNewDropped,omitempty"`
+
+	// Open recommendations after the run.
+	RecsOpen *int `json:"recsOpen,omitempty"`
+
+	// Model calls skipped because the budget could not cover them.
+	CallsSkippedBudget *int `json:"callsSkippedBudget,omitempty"`
+
+	// Model calls skipped for an agent's usage limit.
+	CallsSkippedLimit *int `json:"callsSkippedLimit,omitempty"`
+
+	// Model calls that failed.
+	CallsFailed *int `json:"callsFailed,omitempty"`
+
+	// Tokens the user's own agents used in the sessions the run read.
+	AgentTokens *int `json:"agentTokens,omitempty"`
+
+	// Days of history the run read.
+	WindowDays *int `json:"windowDays,omitempty"`
+
+	// The packs the run used, each as `id@version`, e.g. `owner/name@0.1.0`.
+	Packs *[]string `json:"packs,omitempty"`
+
+	// Model calls this command made through Claude Code. Sent only for an agent
+	// the run used.
+	ClaudeModelCalls *int `json:"claudeModelCalls,omitempty"`
+
+	// Model calls through Claude Code whose agent reported no token counts. Sent
+	// only for an agent the run used.
+	ClaudeEstimatedCalls *int `json:"claudeEstimatedCalls,omitempty"`
+
+	// Input tokens of the calls through Claude Code with known counts. Sent only
+	// for an agent the run used.
+	ClaudeInputTokens *int `json:"claudeInputTokens,omitempty"`
+
+	// Output tokens of the calls through Claude Code with known counts. Sent only
+	// for an agent the run used.
+	ClaudeOutputTokens *int `json:"claudeOutputTokens,omitempty"`
+
+	// Input tokens of the calls through Claude Code read from the prompt cache.
+	// Sent only for an agent the run used.
+	ClaudeCachedTokens *int `json:"claudeCachedTokens,omitempty"`
+
+	// Input tokens of the calls through Claude Code written to the prompt cache.
+	// Sent only for an agent the run used.
+	ClaudeCacheWriteTokens *int `json:"claudeCacheWriteTokens,omitempty"`
+
+	// The calls through Claude Code priced at catalog API rates, in USD. Sent only
+	// for an agent the run used.
+	ClaudeChargedUsd *float64 `json:"claudeChargedUsd,omitempty"`
+
+	// Tokens the user's own Claude Code sessions used in the sessions the run
+	// read. Sent only for an agent the run used.
+	ClaudeAgentTokens *int `json:"claudeAgentTokens,omitempty"`
+
+	// Model calls this command made through Codex. Sent only for an agent the run
+	// used.
+	CodexModelCalls *int `json:"codexModelCalls,omitempty"`
+
+	// Model calls through Codex whose agent reported no token counts. Sent only
+	// for an agent the run used.
+	CodexEstimatedCalls *int `json:"codexEstimatedCalls,omitempty"`
+
+	// Input tokens of the calls through Codex with known counts. Sent only for an
+	// agent the run used.
+	CodexInputTokens *int `json:"codexInputTokens,omitempty"`
+
+	// Output tokens of the calls through Codex with known counts. Sent only for an
+	// agent the run used.
+	CodexOutputTokens *int `json:"codexOutputTokens,omitempty"`
+
+	// Input tokens of the calls through Codex read from the prompt cache. Sent
+	// only for an agent the run used.
+	CodexCachedTokens *int `json:"codexCachedTokens,omitempty"`
+
+	// Input tokens of the calls through Codex written to the prompt cache. Sent
+	// only for an agent the run used.
+	CodexCacheWriteTokens *int `json:"codexCacheWriteTokens,omitempty"`
+
+	// The calls through Codex priced at catalog API rates, in USD. Sent only for
+	// an agent the run used.
+	CodexChargedUsd *float64 `json:"codexChargedUsd,omitempty"`
+
+	// Tokens the user's own Codex sessions used in the sessions the run read. Sent
+	// only for an agent the run used.
+	CodexAgentTokens *int `json:"codexAgentTokens,omitempty"`
+
+	// Model calls this command made through GitHub Copilot CLI. Sent only for an
+	// agent the run used.
+	CopilotModelCalls *int `json:"copilotModelCalls,omitempty"`
+
+	// Model calls through GitHub Copilot CLI whose agent reported no token counts.
+	// Sent only for an agent the run used.
+	CopilotEstimatedCalls *int `json:"copilotEstimatedCalls,omitempty"`
+
+	// Input tokens of the calls through GitHub Copilot CLI with known counts. Sent
+	// only for an agent the run used.
+	CopilotInputTokens *int `json:"copilotInputTokens,omitempty"`
+
+	// Output tokens of the calls through GitHub Copilot CLI with known counts.
+	// Sent only for an agent the run used.
+	CopilotOutputTokens *int `json:"copilotOutputTokens,omitempty"`
+
+	// Input tokens of the calls through GitHub Copilot CLI read from the prompt
+	// cache. Sent only for an agent the run used.
+	CopilotCachedTokens *int `json:"copilotCachedTokens,omitempty"`
+
+	// Input tokens of the calls through GitHub Copilot CLI written to the prompt
+	// cache. Sent only for an agent the run used.
+	CopilotCacheWriteTokens *int `json:"copilotCacheWriteTokens,omitempty"`
+
+	// The calls through GitHub Copilot CLI priced at catalog API rates, in USD.
+	// Sent only for an agent the run used.
+	CopilotChargedUsd *float64 `json:"copilotChargedUsd,omitempty"`
+
+	// Tokens the user's own GitHub Copilot CLI sessions used in the sessions the
+	// run read. Sent only for an agent the run used.
+	CopilotAgentTokens *int `json:"copilotAgentTokens,omitempty"`
+
+	// Model calls this command made through any other agent. Sent only for an
+	// agent the run used.
+	OtherModelCalls *int `json:"otherModelCalls,omitempty"`
+
+	// Model calls through any other agent whose agent reported no token counts.
+	// Sent only for an agent the run used.
+	OtherEstimatedCalls *int `json:"otherEstimatedCalls,omitempty"`
+
+	// Input tokens of the calls through any other agent with known counts. Sent
+	// only for an agent the run used.
+	OtherInputTokens *int `json:"otherInputTokens,omitempty"`
+
+	// Output tokens of the calls through any other agent with known counts. Sent
+	// only for an agent the run used.
+	OtherOutputTokens *int `json:"otherOutputTokens,omitempty"`
+
+	// Input tokens of the calls through any other agent read from the prompt
+	// cache. Sent only for an agent the run used.
+	OtherCachedTokens *int `json:"otherCachedTokens,omitempty"`
+
+	// Input tokens of the calls through any other agent written to the prompt
+	// cache. Sent only for an agent the run used.
+	OtherCacheWriteTokens *int `json:"otherCacheWriteTokens,omitempty"`
+
+	// The calls through any other agent priced at catalog API rates, in USD. Sent
+	// only for an agent the run used.
+	OtherChargedUsd *float64 `json:"otherChargedUsd,omitempty"`
+
+	// Tokens the user's own any other agent sessions used in the sessions the run
+	// read. Sent only for an agent the run used.
+	OtherAgentTokens *int `json:"otherAgentTokens,omitempty"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramRunCompletedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramRunCompletedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramRunCompletedSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramRunCompletedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramRunCompletedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramRunCompleted tracks the dram-run-completed event.
+//
+// Fired when a review run finishes, whether it worked or not: `dram run`, a
+// scheduled run, the first review during setup, or `dram recommendations
+// refresh`. Not sent for `--preview`. The model-call properties count only the
+// calls this command made, so a sum of events is the spend with nothing counted
+// twice. Per-agent properties split the same numbers by agent.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramRunCompleted(ctx context.Context, client AnalyticsClient, props DramRunCompletedProperties) error {
+	return client.Track(ctx, EventDramRunCompleted, props)
+}
+
+type DramRunCompletedTrigger string
+
+const (
+	// The user ran it.
+	DramRunCompletedTrigger_Manual DramRunCompletedTrigger = "manual"
+
+	// The schedule ran it.
+	DramRunCompletedTrigger_Scheduled DramRunCompletedTrigger = "scheduled"
+
+	// Setup ran it as the first review.
+	DramRunCompletedTrigger_Setup DramRunCompletedTrigger = "setup"
+
+	// The user ran `dram recommendations refresh`.
+	DramRunCompletedTrigger_Refresh DramRunCompletedTrigger = "refresh"
+)
+
+// Valid reports whether v is one of the DramRunCompletedTrigger values.
+func (v DramRunCompletedTrigger) Valid() bool {
+	switch v {
+	case DramRunCompletedTrigger_Manual,
+		DramRunCompletedTrigger_Scheduled,
+		DramRunCompletedTrigger_Setup,
+		DramRunCompletedTrigger_Refresh:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedSessionCount string
+
+const (
+	DramRunCompletedSessionCount_Zero       DramRunCompletedSessionCount = "zero"
+	DramRunCompletedSessionCount_Under10    DramRunCompletedSessionCount = "under-10"
+	DramRunCompletedSessionCount_Under50    DramRunCompletedSessionCount = "under-50"
+	DramRunCompletedSessionCount_Under200   DramRunCompletedSessionCount = "under-200"
+	DramRunCompletedSessionCount_AtLeast200 DramRunCompletedSessionCount = "at-least-200"
+)
+
+// Valid reports whether v is one of the DramRunCompletedSessionCount values.
+func (v DramRunCompletedSessionCount) Valid() bool {
+	switch v {
+	case DramRunCompletedSessionCount_Zero,
+		DramRunCompletedSessionCount_Under10,
+		DramRunCompletedSessionCount_Under50,
+		DramRunCompletedSessionCount_Under200,
+		DramRunCompletedSessionCount_AtLeast200:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedStopReason string
+
+const (
+	// The run finished without reporting a stop reason.
+	DramRunCompletedStopReason_None DramRunCompletedStopReason = "none"
+
+	// The run reached its time deadline.
+	DramRunCompletedStopReason_TimeLimit DramRunCompletedStopReason = "time-limit"
+
+	// The run reached Dram's spending limit for model calls.
+	DramRunCompletedStopReason_BudgetLimit DramRunCompletedStopReason = "budget-limit"
+
+	// The agent account reached its usage or rate limit, or Dram deferred calls to
+	// preserve the account's configured usage headroom.
+	DramRunCompletedStopReason_AgentLimit DramRunCompletedStopReason = "agent-limit"
+
+	// The run was canceled, for example by pressing Ctrl-C.
+	DramRunCompletedStopReason_Interrupted DramRunCompletedStopReason = "interrupted"
+
+	// The run ended with an error.
+	DramRunCompletedStopReason_Error DramRunCompletedStopReason = "error"
+)
+
+// Valid reports whether v is one of the DramRunCompletedStopReason values.
+func (v DramRunCompletedStopReason) Valid() bool {
+	switch v {
+	case DramRunCompletedStopReason_None,
+		DramRunCompletedStopReason_TimeLimit,
+		DramRunCompletedStopReason_BudgetLimit,
+		DramRunCompletedStopReason_AgentLimit,
+		DramRunCompletedStopReason_Interrupted,
+		DramRunCompletedStopReason_Error:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedErrorClass string
+
+const (
+	DramRunCompletedErrorClass_None DramRunCompletedErrorClass = "none"
+
+	// Another run held the lock.
+	DramRunCompletedErrorClass_LockHeld         DramRunCompletedErrorClass = "lock-held"
+	DramRunCompletedErrorClass_AgentUnavailable DramRunCompletedErrorClass = "agent-unavailable"
+	DramRunCompletedErrorClass_AgentFailed      DramRunCompletedErrorClass = "agent-failed"
+	DramRunCompletedErrorClass_AgentLimit       DramRunCompletedErrorClass = "agent-limit"
+	DramRunCompletedErrorClass_Budget           DramRunCompletedErrorClass = "budget"
+
+	// Every call was skipped for want of a model or a price.
+	DramRunCompletedErrorClass_NoModel     DramRunCompletedErrorClass = "no-model"
+	DramRunCompletedErrorClass_Settings    DramRunCompletedErrorClass = "settings"
+	DramRunCompletedErrorClass_Packs       DramRunCompletedErrorClass = "packs"
+	DramRunCompletedErrorClass_Storage     DramRunCompletedErrorClass = "storage"
+	DramRunCompletedErrorClass_Interrupted DramRunCompletedErrorClass = "interrupted"
+	DramRunCompletedErrorClass_TimeLimit   DramRunCompletedErrorClass = "time-limit"
+	DramRunCompletedErrorClass_Other       DramRunCompletedErrorClass = "other"
+)
+
+// Valid reports whether v is one of the DramRunCompletedErrorClass values.
+func (v DramRunCompletedErrorClass) Valid() bool {
+	switch v {
+	case DramRunCompletedErrorClass_None,
+		DramRunCompletedErrorClass_LockHeld,
+		DramRunCompletedErrorClass_AgentUnavailable,
+		DramRunCompletedErrorClass_AgentFailed,
+		DramRunCompletedErrorClass_AgentLimit,
+		DramRunCompletedErrorClass_Budget,
+		DramRunCompletedErrorClass_NoModel,
+		DramRunCompletedErrorClass_Settings,
+		DramRunCompletedErrorClass_Packs,
+		DramRunCompletedErrorClass_Storage,
+		DramRunCompletedErrorClass_Interrupted,
+		DramRunCompletedErrorClass_TimeLimit,
+		DramRunCompletedErrorClass_Other:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramRunCompletedClient_Cli DramRunCompletedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramRunCompletedClient_ClaudeCode DramRunCompletedClient = "claude-code"
+
+	// Another wrapper.
+	DramRunCompletedClient_Other DramRunCompletedClient = "other"
+)
+
+// Valid reports whether v is one of the DramRunCompletedClient values.
+func (v DramRunCompletedClient) Valid() bool {
+	switch v {
+	case DramRunCompletedClient_Cli,
+		DramRunCompletedClient_ClaudeCode,
+		DramRunCompletedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramRunCompletedInstallMethod_Plugin DramRunCompletedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramRunCompletedInstallMethod_LocalBin DramRunCompletedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramRunCompletedInstallMethod_Go DramRunCompletedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramRunCompletedInstallMethod_Checkout DramRunCompletedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramRunCompletedInstallMethod_Other DramRunCompletedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramRunCompletedInstallMethod values.
+func (v DramRunCompletedInstallMethod) Valid() bool {
+	switch v {
+	case DramRunCompletedInstallMethod_Plugin,
+		DramRunCompletedInstallMethod_LocalBin,
+		DramRunCompletedInstallMethod_Go,
+		DramRunCompletedInstallMethod_Checkout,
+		DramRunCompletedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedSinceFirstSetup string
+
+const (
+	DramRunCompletedSinceFirstSetup_Unknown    DramRunCompletedSinceFirstSetup = "unknown"
+	DramRunCompletedSinceFirstSetup_Under1H    DramRunCompletedSinceFirstSetup = "under-1h"
+	DramRunCompletedSinceFirstSetup_Under4H    DramRunCompletedSinceFirstSetup = "under-4h"
+	DramRunCompletedSinceFirstSetup_Under1D    DramRunCompletedSinceFirstSetup = "under-1d"
+	DramRunCompletedSinceFirstSetup_Under3D    DramRunCompletedSinceFirstSetup = "under-3d"
+	DramRunCompletedSinceFirstSetup_Under7D    DramRunCompletedSinceFirstSetup = "under-7d"
+	DramRunCompletedSinceFirstSetup_Under14D   DramRunCompletedSinceFirstSetup = "under-14d"
+	DramRunCompletedSinceFirstSetup_Under30D   DramRunCompletedSinceFirstSetup = "under-30d"
+	DramRunCompletedSinceFirstSetup_AtLeast30D DramRunCompletedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramRunCompletedSinceFirstSetup values.
+func (v DramRunCompletedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramRunCompletedSinceFirstSetup_Unknown,
+		DramRunCompletedSinceFirstSetup_Under1H,
+		DramRunCompletedSinceFirstSetup_Under4H,
+		DramRunCompletedSinceFirstSetup_Under1D,
+		DramRunCompletedSinceFirstSetup_Under3D,
+		DramRunCompletedSinceFirstSetup_Under7D,
+		DramRunCompletedSinceFirstSetup_Under14D,
+		DramRunCompletedSinceFirstSetup_Under30D,
+		DramRunCompletedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedOs string
+
+const (
+	DramRunCompletedOs_Darwin  DramRunCompletedOs = "darwin"
+	DramRunCompletedOs_Linux   DramRunCompletedOs = "linux"
+	DramRunCompletedOs_Windows DramRunCompletedOs = "windows"
+	DramRunCompletedOs_Other   DramRunCompletedOs = "other"
+)
+
+// Valid reports whether v is one of the DramRunCompletedOs values.
+func (v DramRunCompletedOs) Valid() bool {
+	switch v {
+	case DramRunCompletedOs_Darwin,
+		DramRunCompletedOs_Linux,
+		DramRunCompletedOs_Windows,
+		DramRunCompletedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramRunCompletedCaller string
+
+const (
+	DramRunCompletedCaller_Dram DramRunCompletedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramRunCompletedCaller values.
+func (v DramRunCompletedCaller) Valid() bool {
+	switch v {
+	case DramRunCompletedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramScheduleChangedProperties holds properties for the dram-schedule-changed event.
+type DramScheduleChangedProperties struct {
+	// Whether automatic reviews are on now.
+	On bool `json:"on"`
+
+	// What changed them.
+	Via DramScheduleChangedVia `json:"via"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramScheduleChangedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramScheduleChangedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramScheduleChangedSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramScheduleChangedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramScheduleChangedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramScheduleChanged tracks the dram-schedule-changed event.
+//
+// Fired when automatic reviews are turned on or off. Not sent when they stay as
+// they were.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramScheduleChanged(ctx context.Context, client AnalyticsClient, props DramScheduleChangedProperties) error {
+	return client.Track(ctx, EventDramScheduleChanged, props)
+}
+
+type DramScheduleChangedVia string
+
+const (
+	// `dram schedule on` or `off`.
+	DramScheduleChangedVia_Command DramScheduleChangedVia = "command"
+
+	// `dram setup`.
+	DramScheduleChangedVia_Setup DramScheduleChangedVia = "setup"
+)
+
+// Valid reports whether v is one of the DramScheduleChangedVia values.
+func (v DramScheduleChangedVia) Valid() bool {
+	switch v {
+	case DramScheduleChangedVia_Command,
+		DramScheduleChangedVia_Setup:
+		return true
+	}
+	return false
+}
+
+type DramScheduleChangedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramScheduleChangedClient_Cli DramScheduleChangedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramScheduleChangedClient_ClaudeCode DramScheduleChangedClient = "claude-code"
+
+	// Another wrapper.
+	DramScheduleChangedClient_Other DramScheduleChangedClient = "other"
+)
+
+// Valid reports whether v is one of the DramScheduleChangedClient values.
+func (v DramScheduleChangedClient) Valid() bool {
+	switch v {
+	case DramScheduleChangedClient_Cli,
+		DramScheduleChangedClient_ClaudeCode,
+		DramScheduleChangedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramScheduleChangedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramScheduleChangedInstallMethod_Plugin DramScheduleChangedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramScheduleChangedInstallMethod_LocalBin DramScheduleChangedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramScheduleChangedInstallMethod_Go DramScheduleChangedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramScheduleChangedInstallMethod_Checkout DramScheduleChangedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramScheduleChangedInstallMethod_Other DramScheduleChangedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramScheduleChangedInstallMethod values.
+func (v DramScheduleChangedInstallMethod) Valid() bool {
+	switch v {
+	case DramScheduleChangedInstallMethod_Plugin,
+		DramScheduleChangedInstallMethod_LocalBin,
+		DramScheduleChangedInstallMethod_Go,
+		DramScheduleChangedInstallMethod_Checkout,
+		DramScheduleChangedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramScheduleChangedSinceFirstSetup string
+
+const (
+	DramScheduleChangedSinceFirstSetup_Unknown    DramScheduleChangedSinceFirstSetup = "unknown"
+	DramScheduleChangedSinceFirstSetup_Under1H    DramScheduleChangedSinceFirstSetup = "under-1h"
+	DramScheduleChangedSinceFirstSetup_Under4H    DramScheduleChangedSinceFirstSetup = "under-4h"
+	DramScheduleChangedSinceFirstSetup_Under1D    DramScheduleChangedSinceFirstSetup = "under-1d"
+	DramScheduleChangedSinceFirstSetup_Under3D    DramScheduleChangedSinceFirstSetup = "under-3d"
+	DramScheduleChangedSinceFirstSetup_Under7D    DramScheduleChangedSinceFirstSetup = "under-7d"
+	DramScheduleChangedSinceFirstSetup_Under14D   DramScheduleChangedSinceFirstSetup = "under-14d"
+	DramScheduleChangedSinceFirstSetup_Under30D   DramScheduleChangedSinceFirstSetup = "under-30d"
+	DramScheduleChangedSinceFirstSetup_AtLeast30D DramScheduleChangedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramScheduleChangedSinceFirstSetup values.
+func (v DramScheduleChangedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramScheduleChangedSinceFirstSetup_Unknown,
+		DramScheduleChangedSinceFirstSetup_Under1H,
+		DramScheduleChangedSinceFirstSetup_Under4H,
+		DramScheduleChangedSinceFirstSetup_Under1D,
+		DramScheduleChangedSinceFirstSetup_Under3D,
+		DramScheduleChangedSinceFirstSetup_Under7D,
+		DramScheduleChangedSinceFirstSetup_Under14D,
+		DramScheduleChangedSinceFirstSetup_Under30D,
+		DramScheduleChangedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramScheduleChangedOs string
+
+const (
+	DramScheduleChangedOs_Darwin  DramScheduleChangedOs = "darwin"
+	DramScheduleChangedOs_Linux   DramScheduleChangedOs = "linux"
+	DramScheduleChangedOs_Windows DramScheduleChangedOs = "windows"
+	DramScheduleChangedOs_Other   DramScheduleChangedOs = "other"
+)
+
+// Valid reports whether v is one of the DramScheduleChangedOs values.
+func (v DramScheduleChangedOs) Valid() bool {
+	switch v {
+	case DramScheduleChangedOs_Darwin,
+		DramScheduleChangedOs_Linux,
+		DramScheduleChangedOs_Windows,
+		DramScheduleChangedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramScheduleChangedCaller string
+
+const (
+	DramScheduleChangedCaller_Dram DramScheduleChangedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramScheduleChangedCaller values.
+func (v DramScheduleChangedCaller) Valid() bool {
+	switch v {
+	case DramScheduleChangedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramSetupCompletedProperties holds properties for the dram-setup-completed event.
+type DramSetupCompletedProperties struct {
+	// Whether a usable Claude Code was found.
+	ClaudeFound bool `json:"claudeFound"`
+
+	// Whether a usable Codex was found.
+	CodexFound bool `json:"codexFound"`
+
+	// Whether a usable GitHub Copilot CLI was found.
+	CopilotFound bool `json:"copilotFound"`
+
+	// Whether the schedule is on after setup.
+	ScheduleOn bool `json:"scheduleOn"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramSetupCompletedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramSetupCompletedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramSetupCompletedSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramSetupCompletedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramSetupCompletedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramSetupCompleted tracks the dram-setup-completed event.
+//
+// Fired when `dram setup` finishes. The first one per `installId` counts as a
+// new install.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramSetupCompleted(ctx context.Context, client AnalyticsClient, props DramSetupCompletedProperties) error {
+	return client.Track(ctx, EventDramSetupCompleted, props)
+}
+
+type DramSetupCompletedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramSetupCompletedClient_Cli DramSetupCompletedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramSetupCompletedClient_ClaudeCode DramSetupCompletedClient = "claude-code"
+
+	// Another wrapper.
+	DramSetupCompletedClient_Other DramSetupCompletedClient = "other"
+)
+
+// Valid reports whether v is one of the DramSetupCompletedClient values.
+func (v DramSetupCompletedClient) Valid() bool {
+	switch v {
+	case DramSetupCompletedClient_Cli,
+		DramSetupCompletedClient_ClaudeCode,
+		DramSetupCompletedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramSetupCompletedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramSetupCompletedInstallMethod_Plugin DramSetupCompletedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramSetupCompletedInstallMethod_LocalBin DramSetupCompletedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramSetupCompletedInstallMethod_Go DramSetupCompletedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramSetupCompletedInstallMethod_Checkout DramSetupCompletedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramSetupCompletedInstallMethod_Other DramSetupCompletedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramSetupCompletedInstallMethod values.
+func (v DramSetupCompletedInstallMethod) Valid() bool {
+	switch v {
+	case DramSetupCompletedInstallMethod_Plugin,
+		DramSetupCompletedInstallMethod_LocalBin,
+		DramSetupCompletedInstallMethod_Go,
+		DramSetupCompletedInstallMethod_Checkout,
+		DramSetupCompletedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramSetupCompletedSinceFirstSetup string
+
+const (
+	DramSetupCompletedSinceFirstSetup_Unknown    DramSetupCompletedSinceFirstSetup = "unknown"
+	DramSetupCompletedSinceFirstSetup_Under1H    DramSetupCompletedSinceFirstSetup = "under-1h"
+	DramSetupCompletedSinceFirstSetup_Under4H    DramSetupCompletedSinceFirstSetup = "under-4h"
+	DramSetupCompletedSinceFirstSetup_Under1D    DramSetupCompletedSinceFirstSetup = "under-1d"
+	DramSetupCompletedSinceFirstSetup_Under3D    DramSetupCompletedSinceFirstSetup = "under-3d"
+	DramSetupCompletedSinceFirstSetup_Under7D    DramSetupCompletedSinceFirstSetup = "under-7d"
+	DramSetupCompletedSinceFirstSetup_Under14D   DramSetupCompletedSinceFirstSetup = "under-14d"
+	DramSetupCompletedSinceFirstSetup_Under30D   DramSetupCompletedSinceFirstSetup = "under-30d"
+	DramSetupCompletedSinceFirstSetup_AtLeast30D DramSetupCompletedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramSetupCompletedSinceFirstSetup values.
+func (v DramSetupCompletedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramSetupCompletedSinceFirstSetup_Unknown,
+		DramSetupCompletedSinceFirstSetup_Under1H,
+		DramSetupCompletedSinceFirstSetup_Under4H,
+		DramSetupCompletedSinceFirstSetup_Under1D,
+		DramSetupCompletedSinceFirstSetup_Under3D,
+		DramSetupCompletedSinceFirstSetup_Under7D,
+		DramSetupCompletedSinceFirstSetup_Under14D,
+		DramSetupCompletedSinceFirstSetup_Under30D,
+		DramSetupCompletedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramSetupCompletedOs string
+
+const (
+	DramSetupCompletedOs_Darwin  DramSetupCompletedOs = "darwin"
+	DramSetupCompletedOs_Linux   DramSetupCompletedOs = "linux"
+	DramSetupCompletedOs_Windows DramSetupCompletedOs = "windows"
+	DramSetupCompletedOs_Other   DramSetupCompletedOs = "other"
+)
+
+// Valid reports whether v is one of the DramSetupCompletedOs values.
+func (v DramSetupCompletedOs) Valid() bool {
+	switch v {
+	case DramSetupCompletedOs_Darwin,
+		DramSetupCompletedOs_Linux,
+		DramSetupCompletedOs_Windows,
+		DramSetupCompletedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramSetupCompletedCaller string
+
+const (
+	DramSetupCompletedCaller_Dram DramSetupCompletedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramSetupCompletedCaller values.
+func (v DramSetupCompletedCaller) Valid() bool {
+	switch v {
+	case DramSetupCompletedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramSetupFailedProperties holds properties for the dram-setup-failed event.
+type DramSetupFailedProperties struct {
+	// Why setup stopped.
+	Reason DramSetupFailedReason `json:"reason"`
+
+	// The step setup stopped at.
+	Step DramSetupFailedStep `json:"step"`
+
+	// Whether a usable Claude Code was found. Unset when setup stopped before
+	// looking.
+	ClaudeFound *bool `json:"claudeFound,omitempty"`
+
+	// Whether a usable Codex was found. Unset when setup stopped before looking.
+	CodexFound *bool `json:"codexFound,omitempty"`
+
+	// Whether a usable GitHub Copilot CLI was found. Unset when setup stopped
+	// before looking.
+	CopilotFound *bool `json:"copilotFound,omitempty"`
+
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramSetupFailedClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramSetupFailedInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramSetupFailedSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramSetupFailedOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramSetupFailedCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramSetupFailed tracks the dram-setup-failed event.
+//
+// Fired when `dram setup` stops before it completes, with why and where.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramSetupFailed(ctx context.Context, client AnalyticsClient, props DramSetupFailedProperties) error {
+	return client.Track(ctx, EventDramSetupFailed, props)
+}
+
+type DramSetupFailedReason string
+
+const (
+	// The user interrupted setup or left its summary without confirming.
+	DramSetupFailedReason_Cancelled DramSetupFailedReason = "cancelled"
+
+	// No recent agent sessions were found.
+	DramSetupFailedReason_NoHistory DramSetupFailedReason = "no-history"
+
+	// Sessions were found, but no agent that can review them.
+	DramSetupFailedReason_AgentsBlocked DramSetupFailedReason = "agents-blocked"
+
+	// Settings from an earlier version need choosing again.
+	DramSetupFailedReason_LegacySettings DramSetupFailedReason = "legacy-settings"
+
+	// Setup needs a terminal and none was present.
+	DramSetupFailedReason_NotInteractive DramSetupFailedReason = "not-interactive"
+
+	// The settings could not be read or saved.
+	DramSetupFailedReason_SettingsError DramSetupFailedReason = "settings-error"
+	DramSetupFailedReason_Other         DramSetupFailedReason = "other"
+)
+
+// Valid reports whether v is one of the DramSetupFailedReason values.
+func (v DramSetupFailedReason) Valid() bool {
+	switch v {
+	case DramSetupFailedReason_Cancelled,
+		DramSetupFailedReason_NoHistory,
+		DramSetupFailedReason_AgentsBlocked,
+		DramSetupFailedReason_LegacySettings,
+		DramSetupFailedReason_NotInteractive,
+		DramSetupFailedReason_SettingsError,
+		DramSetupFailedReason_Other:
+		return true
+	}
+	return false
+}
+
+type DramSetupFailedStep string
+
+const (
+	// Finding agents and sessions.
+	DramSetupFailedStep_Detect DramSetupFailedStep = "detect"
+
+	// The summary, waiting for the user to confirm.
+	DramSetupFailedStep_Confirm DramSetupFailedStep = "confirm"
+
+	// Saving the settings, adding the plugin, turning on automatic reviews and
+	// starting a review.
+	DramSetupFailedStep_Apply DramSetupFailedStep = "apply"
+)
+
+// Valid reports whether v is one of the DramSetupFailedStep values.
+func (v DramSetupFailedStep) Valid() bool {
+	switch v {
+	case DramSetupFailedStep_Detect,
+		DramSetupFailedStep_Confirm,
+		DramSetupFailedStep_Apply:
+		return true
+	}
+	return false
+}
+
+type DramSetupFailedClient string
+
+const (
+	// Run by hand in a terminal.
+	DramSetupFailedClient_Cli DramSetupFailedClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramSetupFailedClient_ClaudeCode DramSetupFailedClient = "claude-code"
+
+	// Another wrapper.
+	DramSetupFailedClient_Other DramSetupFailedClient = "other"
+)
+
+// Valid reports whether v is one of the DramSetupFailedClient values.
+func (v DramSetupFailedClient) Valid() bool {
+	switch v {
+	case DramSetupFailedClient_Cli,
+		DramSetupFailedClient_ClaudeCode,
+		DramSetupFailedClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramSetupFailedInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramSetupFailedInstallMethod_Plugin DramSetupFailedInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramSetupFailedInstallMethod_LocalBin DramSetupFailedInstallMethod = "local-bin"
+
+	// `go install`.
+	DramSetupFailedInstallMethod_Go DramSetupFailedInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramSetupFailedInstallMethod_Checkout DramSetupFailedInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramSetupFailedInstallMethod_Other DramSetupFailedInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramSetupFailedInstallMethod values.
+func (v DramSetupFailedInstallMethod) Valid() bool {
+	switch v {
+	case DramSetupFailedInstallMethod_Plugin,
+		DramSetupFailedInstallMethod_LocalBin,
+		DramSetupFailedInstallMethod_Go,
+		DramSetupFailedInstallMethod_Checkout,
+		DramSetupFailedInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramSetupFailedSinceFirstSetup string
+
+const (
+	DramSetupFailedSinceFirstSetup_Unknown    DramSetupFailedSinceFirstSetup = "unknown"
+	DramSetupFailedSinceFirstSetup_Under1H    DramSetupFailedSinceFirstSetup = "under-1h"
+	DramSetupFailedSinceFirstSetup_Under4H    DramSetupFailedSinceFirstSetup = "under-4h"
+	DramSetupFailedSinceFirstSetup_Under1D    DramSetupFailedSinceFirstSetup = "under-1d"
+	DramSetupFailedSinceFirstSetup_Under3D    DramSetupFailedSinceFirstSetup = "under-3d"
+	DramSetupFailedSinceFirstSetup_Under7D    DramSetupFailedSinceFirstSetup = "under-7d"
+	DramSetupFailedSinceFirstSetup_Under14D   DramSetupFailedSinceFirstSetup = "under-14d"
+	DramSetupFailedSinceFirstSetup_Under30D   DramSetupFailedSinceFirstSetup = "under-30d"
+	DramSetupFailedSinceFirstSetup_AtLeast30D DramSetupFailedSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramSetupFailedSinceFirstSetup values.
+func (v DramSetupFailedSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramSetupFailedSinceFirstSetup_Unknown,
+		DramSetupFailedSinceFirstSetup_Under1H,
+		DramSetupFailedSinceFirstSetup_Under4H,
+		DramSetupFailedSinceFirstSetup_Under1D,
+		DramSetupFailedSinceFirstSetup_Under3D,
+		DramSetupFailedSinceFirstSetup_Under7D,
+		DramSetupFailedSinceFirstSetup_Under14D,
+		DramSetupFailedSinceFirstSetup_Under30D,
+		DramSetupFailedSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramSetupFailedOs string
+
+const (
+	DramSetupFailedOs_Darwin  DramSetupFailedOs = "darwin"
+	DramSetupFailedOs_Linux   DramSetupFailedOs = "linux"
+	DramSetupFailedOs_Windows DramSetupFailedOs = "windows"
+	DramSetupFailedOs_Other   DramSetupFailedOs = "other"
+)
+
+// Valid reports whether v is one of the DramSetupFailedOs values.
+func (v DramSetupFailedOs) Valid() bool {
+	switch v {
+	case DramSetupFailedOs_Darwin,
+		DramSetupFailedOs_Linux,
+		DramSetupFailedOs_Windows,
+		DramSetupFailedOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramSetupFailedCaller string
+
+const (
+	DramSetupFailedCaller_Dram DramSetupFailedCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramSetupFailedCaller values.
+func (v DramSetupFailedCaller) Valid() bool {
+	switch v {
+	case DramSetupFailedCaller_Dram:
+		return true
+	}
+	return false
+}
+
+// DramTelemetryTurnedOffProperties holds properties for the dram-telemetry-turned-off event.
+type DramTelemetryTurnedOffProperties struct {
+	// The program that ran dram. Added by the sender to every dram event.
+	Client *DramTelemetryTurnedOffClient `json:"client,omitempty"`
+
+	// How dram was installed. Added by the sender to every dram event.
+	InstallMethod *DramTelemetryTurnedOffInstallMethod `json:"installMethod,omitempty"`
+
+	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
+	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
+	// value was not a short lowercase name. Added by the sender to every dram
+	// event.
+	InstallSource *string `json:"installSource,omitempty"`
+
+	// Time since the first `dram setup` on this install, bucketed. Added by the
+	// sender to every dram event.
+	SinceFirstSetup *DramTelemetryTurnedOffSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
+
+	// Whether automatic reviews are on. Added by the sender to every dram event.
+	ScheduleOn *bool `json:"scheduleOn,omitempty"`
+
+	// How many packs the user has added. Added by the sender to every dram event.
+	PacksAdded *int `json:"packsAdded,omitempty"`
+
+	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
+	// every dram event.
+	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
+
+	// Random id for this install, so its events can be counted together. Turning
+	// usage data off and on again makes a new one. Added by the sender to every
+	// dram event.
+	InstallId *string `json:"installId,omitempty"`
+
+	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
+	// sender to every dram event.
+	Version *string `json:"version,omitempty"`
+
+	// Operating system. `darwin` is macOS. Added by the sender to every dram
+	// event.
+	Os *DramTelemetryTurnedOffOs `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
+	// event.
+	Arch *string `json:"arch,omitempty"`
+
+	// Always `dram`, so the events API can tell this CLI apart. Added by the
+	// sender to every dram event.
+	Caller *DramTelemetryTurnedOffCaller `json:"caller,omitempty"`
+
+	// Random id for this event. A retry sends the same one. Added by the sender to
+	// every dram event.
+	EventId *string `json:"eventId,omitempty"`
+
+	// The user's Infracost Cloud organization. Only set when the event was sent
+	// while logged in.
+	OrgId *string `json:"orgId,omitempty"`
+}
+
+// TrackDramTelemetryTurnedOff tracks the dram-telemetry-turned-off event.
+//
+// Fired when the user turns telemetry off, before the setting is saved. Nothing
+// is sent after it.
+//
+// Planned: this event is not yet confirmed live. Set its status to active
+// in the catalog once it is deployed and emitting.
+func TrackDramTelemetryTurnedOff(ctx context.Context, client AnalyticsClient, props DramTelemetryTurnedOffProperties) error {
+	return client.Track(ctx, EventDramTelemetryTurnedOff, props)
+}
+
+type DramTelemetryTurnedOffClient string
+
+const (
+	// Run by hand in a terminal.
+	DramTelemetryTurnedOffClient_Cli DramTelemetryTurnedOffClient = "cli"
+
+	// Run by the Claude Code plugin.
+	DramTelemetryTurnedOffClient_ClaudeCode DramTelemetryTurnedOffClient = "claude-code"
+
+	// Another wrapper.
+	DramTelemetryTurnedOffClient_Other DramTelemetryTurnedOffClient = "other"
+)
+
+// Valid reports whether v is one of the DramTelemetryTurnedOffClient values.
+func (v DramTelemetryTurnedOffClient) Valid() bool {
+	switch v {
+	case DramTelemetryTurnedOffClient_Cli,
+		DramTelemetryTurnedOffClient_ClaudeCode,
+		DramTelemetryTurnedOffClient_Other:
+		return true
+	}
+	return false
+}
+
+type DramTelemetryTurnedOffInstallMethod string
+
+const (
+	// The executable inside the Claude Code plugin.
+	DramTelemetryTurnedOffInstallMethod_Plugin DramTelemetryTurnedOffInstallMethod = "plugin"
+
+	// The install script's `~/.local/bin/dram`.
+	DramTelemetryTurnedOffInstallMethod_LocalBin DramTelemetryTurnedOffInstallMethod = "local-bin"
+
+	// `go install`.
+	DramTelemetryTurnedOffInstallMethod_Go DramTelemetryTurnedOffInstallMethod = "go"
+
+	// A build inside a clone of the repository.
+	DramTelemetryTurnedOffInstallMethod_Checkout DramTelemetryTurnedOffInstallMethod = "checkout"
+
+	// Anywhere else.
+	DramTelemetryTurnedOffInstallMethod_Other DramTelemetryTurnedOffInstallMethod = "other"
+)
+
+// Valid reports whether v is one of the DramTelemetryTurnedOffInstallMethod values.
+func (v DramTelemetryTurnedOffInstallMethod) Valid() bool {
+	switch v {
+	case DramTelemetryTurnedOffInstallMethod_Plugin,
+		DramTelemetryTurnedOffInstallMethod_LocalBin,
+		DramTelemetryTurnedOffInstallMethod_Go,
+		DramTelemetryTurnedOffInstallMethod_Checkout,
+		DramTelemetryTurnedOffInstallMethod_Other:
+		return true
+	}
+	return false
+}
+
+type DramTelemetryTurnedOffSinceFirstSetup string
+
+const (
+	DramTelemetryTurnedOffSinceFirstSetup_Unknown    DramTelemetryTurnedOffSinceFirstSetup = "unknown"
+	DramTelemetryTurnedOffSinceFirstSetup_Under1H    DramTelemetryTurnedOffSinceFirstSetup = "under-1h"
+	DramTelemetryTurnedOffSinceFirstSetup_Under4H    DramTelemetryTurnedOffSinceFirstSetup = "under-4h"
+	DramTelemetryTurnedOffSinceFirstSetup_Under1D    DramTelemetryTurnedOffSinceFirstSetup = "under-1d"
+	DramTelemetryTurnedOffSinceFirstSetup_Under3D    DramTelemetryTurnedOffSinceFirstSetup = "under-3d"
+	DramTelemetryTurnedOffSinceFirstSetup_Under7D    DramTelemetryTurnedOffSinceFirstSetup = "under-7d"
+	DramTelemetryTurnedOffSinceFirstSetup_Under14D   DramTelemetryTurnedOffSinceFirstSetup = "under-14d"
+	DramTelemetryTurnedOffSinceFirstSetup_Under30D   DramTelemetryTurnedOffSinceFirstSetup = "under-30d"
+	DramTelemetryTurnedOffSinceFirstSetup_AtLeast30D DramTelemetryTurnedOffSinceFirstSetup = "at-least-30d"
+)
+
+// Valid reports whether v is one of the DramTelemetryTurnedOffSinceFirstSetup values.
+func (v DramTelemetryTurnedOffSinceFirstSetup) Valid() bool {
+	switch v {
+	case DramTelemetryTurnedOffSinceFirstSetup_Unknown,
+		DramTelemetryTurnedOffSinceFirstSetup_Under1H,
+		DramTelemetryTurnedOffSinceFirstSetup_Under4H,
+		DramTelemetryTurnedOffSinceFirstSetup_Under1D,
+		DramTelemetryTurnedOffSinceFirstSetup_Under3D,
+		DramTelemetryTurnedOffSinceFirstSetup_Under7D,
+		DramTelemetryTurnedOffSinceFirstSetup_Under14D,
+		DramTelemetryTurnedOffSinceFirstSetup_Under30D,
+		DramTelemetryTurnedOffSinceFirstSetup_AtLeast30D:
+		return true
+	}
+	return false
+}
+
+type DramTelemetryTurnedOffOs string
+
+const (
+	DramTelemetryTurnedOffOs_Darwin  DramTelemetryTurnedOffOs = "darwin"
+	DramTelemetryTurnedOffOs_Linux   DramTelemetryTurnedOffOs = "linux"
+	DramTelemetryTurnedOffOs_Windows DramTelemetryTurnedOffOs = "windows"
+	DramTelemetryTurnedOffOs_Other   DramTelemetryTurnedOffOs = "other"
+)
+
+// Valid reports whether v is one of the DramTelemetryTurnedOffOs values.
+func (v DramTelemetryTurnedOffOs) Valid() bool {
+	switch v {
+	case DramTelemetryTurnedOffOs_Darwin,
+		DramTelemetryTurnedOffOs_Linux,
+		DramTelemetryTurnedOffOs_Windows,
+		DramTelemetryTurnedOffOs_Other:
+		return true
+	}
+	return false
+}
+
+type DramTelemetryTurnedOffCaller string
+
+const (
+	DramTelemetryTurnedOffCaller_Dram DramTelemetryTurnedOffCaller = "dram"
+)
+
+// Valid reports whether v is one of the DramTelemetryTurnedOffCaller values.
+func (v DramTelemetryTurnedOffCaller) Valid() bool {
+	switch v {
+	case DramTelemetryTurnedOffCaller_Dram:
 		return true
 	}
 	return false
