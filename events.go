@@ -19,7 +19,6 @@ const (
 	EventCloudIssueFixed            EventName = "cloud-issue-fixed"
 	EventDramEvidenceViewed         EventName = "dram-evidence-viewed"
 	EventDramHint                   EventName = "dram-hint"
-	EventDramLogin                  EventName = "dram-login"
 	EventDramPackChanged            EventName = "dram-pack-changed"
 	EventDramRecommendationActioned EventName = "dram-recommendation-actioned"
 	EventDramRecommendationChecked  EventName = "dram-recommendation-checked"
@@ -47,7 +46,6 @@ func (v EventName) Valid() bool {
 	case EventCloudIssueFixed,
 		EventDramEvidenceViewed,
 		EventDramHint,
-		EventDramLogin,
 		EventDramPackChanged,
 		EventDramRecommendationActioned,
 		EventDramRecommendationChecked,
@@ -231,9 +229,6 @@ type DramEvidenceViewedProperties struct {
 // TrackDramEvidenceViewed tracks the dram-evidence-viewed event.
 //
 // Fired when the user tries to open evidence for a finding in a saved run.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramEvidenceViewed(ctx context.Context, client AnalyticsClient, props DramEvidenceViewedProperties) error {
 	return client.Track(ctx, EventDramEvidenceViewed, props)
 }
@@ -444,9 +439,6 @@ type DramHintProperties struct {
 // Fired when the Claude Code plugin shows a hint for a recommendation, and when
 // the user opens or hides it. A snooze from the hint is a
 // `dram-recommendation-actioned` with via `hint`.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramHint(ctx context.Context, client AnalyticsClient, props DramHintProperties) error {
 	return client.Track(ctx, EventDramHint, props)
 }
@@ -644,221 +636,6 @@ func (v DramHintCaller) Valid() bool {
 	return false
 }
 
-// DramLoginProperties holds properties for the dram-login event.
-type DramLoginProperties struct {
-	// How the user logged in.
-	Method DramLoginMethod `json:"method"`
-
-	// The program that ran dram. Added by the sender to every dram event.
-	Client *DramLoginClient `json:"client,omitempty"`
-
-	// How dram was installed. Added by the sender to every dram event.
-	InstallMethod *DramLoginInstallMethod `json:"installMethod,omitempty"`
-
-	// Where the user found Dram: the `DRAM_SOURCE` the install command set at the
-	// first setup, e.g. `docs`. `unknown` when none was set, `other` when the
-	// value was not a short lowercase name. Added by the sender to every dram
-	// event.
-	InstallSource *string `json:"installSource,omitempty"`
-
-	// Time since the first `dram setup` on this install, bucketed. Added by the
-	// sender to every dram event.
-	SinceFirstSetup *DramLoginSinceFirstSetup `json:"sinceFirstSetup,omitempty"`
-
-	// Whether automatic reviews are on. Added by the sender to every dram event.
-	ScheduleOn *bool `json:"scheduleOn,omitempty"`
-
-	// How many packs the user has added. Added by the sender to every dram event.
-	PacksAdded *int `json:"packsAdded,omitempty"`
-
-	// Whether the Dram plugin is installed in Claude Code. Added by the sender to
-	// every dram event.
-	PluginInstalled *bool `json:"pluginInstalled,omitempty"`
-
-	// Random id for this install, so its events can be counted together. Turning
-	// usage data off and on again makes a new one. Added by the sender to every
-	// dram event.
-	InstallId *string `json:"installId,omitempty"`
-
-	// Release version, e.g. `0.4.1`, or `dev` for any other build. Added by the
-	// sender to every dram event.
-	Version *string `json:"version,omitempty"`
-
-	// Operating system. `darwin` is macOS. Added by the sender to every dram
-	// event.
-	Os *DramLoginOs `json:"os,omitempty"`
-
-	// CPU architecture, e.g. `arm64` or `amd64`. Added by the sender to every dram
-	// event.
-	Arch *string `json:"arch,omitempty"`
-
-	// Always `dram`, so the events API can tell this CLI apart. Added by the
-	// sender to every dram event.
-	Caller *DramLoginCaller `json:"caller,omitempty"`
-
-	// Random id for this event. A retry sends the same one. Added by the sender to
-	// every dram event.
-	EventId *string `json:"eventId,omitempty"`
-
-	// The user's Infracost Cloud organization. Only set when the event was sent
-	// while logged in.
-	OrgId *string `json:"orgId,omitempty"`
-}
-
-// TrackDramLogin tracks the dram-login event.
-//
-// Fired when the user logs in with `dram login`. Links the install's earlier
-// events to the user.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
-func TrackDramLogin(ctx context.Context, client AnalyticsClient, props DramLoginProperties) error {
-	return client.Track(ctx, EventDramLogin, props)
-}
-
-type DramLoginMethod string
-
-const (
-	// In a browser on this machine.
-	DramLoginMethod_Browser DramLoginMethod = "browser"
-
-	// With a code on another device.
-	DramLoginMethod_Device DramLoginMethod = "device"
-)
-
-// Valid reports whether v is one of the DramLoginMethod values.
-func (v DramLoginMethod) Valid() bool {
-	switch v {
-	case DramLoginMethod_Browser,
-		DramLoginMethod_Device:
-		return true
-	}
-	return false
-}
-
-type DramLoginClient string
-
-const (
-	// Run by hand in a terminal.
-	DramLoginClient_Cli DramLoginClient = "cli"
-
-	// Run by the Claude Code plugin.
-	DramLoginClient_ClaudeCode DramLoginClient = "claude-code"
-
-	// Another wrapper.
-	DramLoginClient_Other DramLoginClient = "other"
-)
-
-// Valid reports whether v is one of the DramLoginClient values.
-func (v DramLoginClient) Valid() bool {
-	switch v {
-	case DramLoginClient_Cli,
-		DramLoginClient_ClaudeCode,
-		DramLoginClient_Other:
-		return true
-	}
-	return false
-}
-
-type DramLoginInstallMethod string
-
-const (
-	// The executable inside the Claude Code plugin.
-	DramLoginInstallMethod_Plugin DramLoginInstallMethod = "plugin"
-
-	// The install script's `~/.local/bin/dram`.
-	DramLoginInstallMethod_LocalBin DramLoginInstallMethod = "local-bin"
-
-	// `go install`.
-	DramLoginInstallMethod_Go DramLoginInstallMethod = "go"
-
-	// A build inside a clone of the repository.
-	DramLoginInstallMethod_Checkout DramLoginInstallMethod = "checkout"
-
-	// Anywhere else.
-	DramLoginInstallMethod_Other DramLoginInstallMethod = "other"
-)
-
-// Valid reports whether v is one of the DramLoginInstallMethod values.
-func (v DramLoginInstallMethod) Valid() bool {
-	switch v {
-	case DramLoginInstallMethod_Plugin,
-		DramLoginInstallMethod_LocalBin,
-		DramLoginInstallMethod_Go,
-		DramLoginInstallMethod_Checkout,
-		DramLoginInstallMethod_Other:
-		return true
-	}
-	return false
-}
-
-type DramLoginSinceFirstSetup string
-
-const (
-	DramLoginSinceFirstSetup_Unknown    DramLoginSinceFirstSetup = "unknown"
-	DramLoginSinceFirstSetup_Under1H    DramLoginSinceFirstSetup = "under-1h"
-	DramLoginSinceFirstSetup_Under4H    DramLoginSinceFirstSetup = "under-4h"
-	DramLoginSinceFirstSetup_Under1D    DramLoginSinceFirstSetup = "under-1d"
-	DramLoginSinceFirstSetup_Under3D    DramLoginSinceFirstSetup = "under-3d"
-	DramLoginSinceFirstSetup_Under7D    DramLoginSinceFirstSetup = "under-7d"
-	DramLoginSinceFirstSetup_Under14D   DramLoginSinceFirstSetup = "under-14d"
-	DramLoginSinceFirstSetup_Under30D   DramLoginSinceFirstSetup = "under-30d"
-	DramLoginSinceFirstSetup_AtLeast30D DramLoginSinceFirstSetup = "at-least-30d"
-)
-
-// Valid reports whether v is one of the DramLoginSinceFirstSetup values.
-func (v DramLoginSinceFirstSetup) Valid() bool {
-	switch v {
-	case DramLoginSinceFirstSetup_Unknown,
-		DramLoginSinceFirstSetup_Under1H,
-		DramLoginSinceFirstSetup_Under4H,
-		DramLoginSinceFirstSetup_Under1D,
-		DramLoginSinceFirstSetup_Under3D,
-		DramLoginSinceFirstSetup_Under7D,
-		DramLoginSinceFirstSetup_Under14D,
-		DramLoginSinceFirstSetup_Under30D,
-		DramLoginSinceFirstSetup_AtLeast30D:
-		return true
-	}
-	return false
-}
-
-type DramLoginOs string
-
-const (
-	DramLoginOs_Darwin  DramLoginOs = "darwin"
-	DramLoginOs_Linux   DramLoginOs = "linux"
-	DramLoginOs_Windows DramLoginOs = "windows"
-	DramLoginOs_Other   DramLoginOs = "other"
-)
-
-// Valid reports whether v is one of the DramLoginOs values.
-func (v DramLoginOs) Valid() bool {
-	switch v {
-	case DramLoginOs_Darwin,
-		DramLoginOs_Linux,
-		DramLoginOs_Windows,
-		DramLoginOs_Other:
-		return true
-	}
-	return false
-}
-
-type DramLoginCaller string
-
-const (
-	DramLoginCaller_Dram DramLoginCaller = "dram"
-)
-
-// Valid reports whether v is one of the DramLoginCaller values.
-func (v DramLoginCaller) Valid() bool {
-	switch v {
-	case DramLoginCaller_Dram:
-		return true
-	}
-	return false
-}
-
 // DramPackChangedProperties holds properties for the dram-pack-changed event.
 type DramPackChangedProperties struct {
 	// What changed.
@@ -933,9 +710,6 @@ type DramPackChangedProperties struct {
 //
 // Fired when the user adds, removes, updates or trusts packs, or changes a pack
 // registry.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramPackChanged(ctx context.Context, client AnalyticsClient, props DramPackChangedProperties) error {
 	return client.Track(ctx, EventDramPackChanged, props)
 }
@@ -1228,9 +1002,6 @@ type DramRecommendationActionedProperties struct {
 // Fired when the user changes a recommendation's status: starts or sends a fix,
 // marks it done, snoozes, dismisses or restores it. A note's text is never
 // sent.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramRecommendationActioned(ctx context.Context, client AnalyticsClient, props DramRecommendationActionedProperties) error {
 	return client.Track(ctx, EventDramRecommendationActioned, props)
 }
@@ -1700,9 +1471,6 @@ type DramRecommendationCheckedProperties struct {
 //
 // Fired when a refresh confirms a fix in progress, or reopens it because the
 // problem is still seen.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramRecommendationChecked(ctx context.Context, client AnalyticsClient, props DramRecommendationCheckedProperties) error {
 	return client.Track(ctx, EventDramRecommendationChecked, props)
 }
@@ -2075,9 +1843,6 @@ type DramRecommendationCreatedProperties struct {
 // TrackDramRecommendationCreated tracks the dram-recommendation-created event.
 //
 // Fired when a refresh finds a new recommendation.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramRecommendationCreated(ctx context.Context, client AnalyticsClient, props DramRecommendationCreatedProperties) error {
 	return client.Track(ctx, EventDramRecommendationCreated, props)
 }
@@ -2381,9 +2146,6 @@ type DramRecommendationMeasuredProperties struct {
 //
 // Fired on every refresh for 90 days after a fix, with counts before and since.
 // It judges nothing.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramRecommendationMeasured(ctx context.Context, client AnalyticsClient, props DramRecommendationMeasuredProperties) error {
 	return client.Track(ctx, EventDramRecommendationMeasured, props)
 }
@@ -2723,9 +2485,6 @@ type DramRecommendationsViewedProperties struct {
 //
 // Fired when the user opens the list of recommendations. Background reads are
 // not counted.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramRecommendationsViewed(ctx context.Context, client AnalyticsClient, props DramRecommendationsViewedProperties) error {
 	return client.Track(ctx, EventDramRecommendationsViewed, props)
 }
@@ -2979,9 +2738,6 @@ type DramReportViewedProperties struct {
 // Fired when the user runs `dram report`, opens a report from a notification,
 // or opens the summary in the Claude Code plugin. The plugin's background reads
 // are not counted.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramReportViewed(ctx context.Context, client AnalyticsClient, props DramReportViewedProperties) error {
 	return client.Track(ctx, EventDramReportViewed, props)
 }
@@ -3401,9 +3157,6 @@ type DramRunCompletedProperties struct {
 // refresh`. Not sent for `--preview`. The model-call properties count only the
 // calls this command made, so a sum of events is the spend with nothing counted
 // twice. Per-agent properties split the same numbers by agent.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramRunCompleted(ctx context.Context, client AnalyticsClient, props DramRunCompletedProperties) error {
 	return client.Track(ctx, EventDramRunCompleted, props)
 }
@@ -3730,9 +3483,6 @@ type DramScheduleChangedProperties struct {
 //
 // Fired when automatic reviews are turned on or off. Not sent when they stay as
 // they were.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramScheduleChanged(ctx context.Context, client AnalyticsClient, props DramScheduleChangedProperties) error {
 	return client.Track(ctx, EventDramScheduleChanged, props)
 }
@@ -3951,9 +3701,6 @@ type DramSetupCompletedProperties struct {
 //
 // Fired when `dram setup` finishes. The first one per `installId` counts as a
 // new install.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramSetupCompleted(ctx context.Context, client AnalyticsClient, props DramSetupCompletedProperties) error {
 	return client.Track(ctx, EventDramSetupCompleted, props)
 }
@@ -4159,9 +3906,6 @@ type DramSetupFailedProperties struct {
 // TrackDramSetupFailed tracks the dram-setup-failed event.
 //
 // Fired when `dram setup` stops before it completes, with why and where.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramSetupFailed(ctx context.Context, client AnalyticsClient, props DramSetupFailedProperties) error {
 	return client.Track(ctx, EventDramSetupFailed, props)
 }
@@ -4414,9 +4158,6 @@ type DramTelemetryTurnedOffProperties struct {
 //
 // Fired when the user turns telemetry off, before the setting is saved. Nothing
 // is sent after it.
-//
-// Planned: this event is not yet confirmed live. Set its status to active
-// in the catalog once it is deployed and emitting.
 func TrackDramTelemetryTurnedOff(ctx context.Context, client AnalyticsClient, props DramTelemetryTurnedOffProperties) error {
 	return client.Track(ctx, EventDramTelemetryTurnedOff, props)
 }
