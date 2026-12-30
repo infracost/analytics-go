@@ -4774,10 +4774,10 @@ type InfracostErrorProperties struct {
 	// setup`, whose panic values can carry the local path or config that panicked.
 	Error *string `json:"error,omitempty"`
 
-	// Sanitized Go stack trace, set only on a v2 CLI panic. Absolute paths,
-	// function arguments and goroutine numbers are stripped, so equivalent panics
-	// produce an identical string and can be grouped. Empty when the trace could
-	// not be parsed.
+	// Go stack trace, set only on a panic. The v2 CLI sanitizes it: absolute
+	// paths, function arguments and goroutine numbers are stripped, so equivalent
+	// panics produce an identical string and can be grouped. Empty when the trace
+	// could not be parsed or the error wasn't a panic.
 	Stacktrace *string `json:"stacktrace,omitempty"`
 
 	// Wall-clock time the run took before it failed, in seconds. Set by the v2 CLI
@@ -4818,6 +4818,11 @@ func TrackInfracostOutput(ctx context.Context, client AnalyticsClient, props Inf
 
 // InfracostRunProperties holds properties for the infracost-run event.
 type InfracostRunProperties struct {
+	// The Infracost Cloud run this event belongs to. Only set by the v1 CLI, when
+	// the run was uploaded. Always empty from the PR runner, so joining to runs on
+	// this property drops every PR runner event.
+	RunId *string `json:"runId,omitempty"`
+
 	// The command that was run, e.g. `breakdown` or `diff`. All CI runs show
 	// `breakdown`. Undefined/`infracost` values come from old CLI versions and
 	// mean the user would have seen the breakdown output.
@@ -4841,6 +4846,9 @@ type InfracostRunProperties struct {
 
 	// The operating system the user ran Infracost on. `darwin` is macOS.
 	Os *string `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`.
+	Arch *string `json:"arch,omitempty"`
 
 	// The thing calling the CLI if it can be detected — might be `claude-code`,
 	// `cursor` or other AI agents. Blank if human or not detectable.
@@ -4897,6 +4905,12 @@ type InfracostRunProperties struct {
 	// and grows when providers are added. Historical data may also contain the
 	// retired values `terraform_plan` and `terragrunt`.
 	ProjectType *[]InfracostRunProjectType `json:"projectType,omitempty"`
+
+	// The number of projects in the run.
+	ProjectCount *int `json:"projectCount,omitempty"`
+
+	// The ISO 4217 code of the currency prices are shown in, e.g. `USD`.
+	Currency *string `json:"currency,omitempty"`
 
 	// The total time it took to run `infracost breakdown` or `infracost diff`.
 	RunSeconds *float64 `json:"runSeconds,omitempty"`
@@ -5008,6 +5022,9 @@ type InfracostRunProperties struct {
 	// A list of the unsupported resource types for this run, with duplicates for
 	// multiple uses so they can be counted.
 	UnsupportedResourcesList *[]string `json:"unsupportedResourcesList,omitempty"`
+
+	// The count of each resource type that has no price (free).
+	NoPriceResourceCounts *map[string]any `json:"noPriceResourceCounts,omitempty"`
 
 	// The total count of usage parameters estimated in the usage file, either
 	// manually or when syncing usage from the cloud — i.e. a non-zero or non-empty
