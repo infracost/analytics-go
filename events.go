@@ -72,7 +72,8 @@ func (v EventName) Valid() bool {
 
 // CloudIssueFixedProperties holds properties for the cloud-issue-fixed event.
 type CloudIssueFixedProperties struct {
-	// The organization the policy belongs to.
+	// The organization the policy belongs to. Empty from the language server if it
+	// couldn't load the organization from Infracost Cloud.
 	OrgId string `json:"orgId"`
 
 	// The policy the fixed issue belonged to.
@@ -86,15 +87,18 @@ type CloudIssueFixedProperties struct {
 	Type CloudIssueFixedType `json:"type"`
 
 	// The repo the run targeted. From the CLI, the scanned directory's `origin`
-	// remote URL, or empty outside a git repo.
+	// remote URL, or empty outside a git repo. From the CI scanner and language
+	// server, the same Infracost Cloud repo ID that Cloud runs send, or empty if
+	// the repo isn't in Infracost Cloud yet.
 	RepoId string `json:"repoId"`
 
 	// The base branch the run targeted. Absent on pull request runs. From the CLI,
-	// the name of the branch checked out locally.
+	// the name of the branch checked out locally. Never set by the CI scanner or
+	// language server.
 	BranchId *string `json:"branchId,omitempty"`
 
 	// The pull request the run targeted. Absent on base branch runs and from the
-	// CLI.
+	// CLI, CI scanner and language server.
 	PullRequestId *string `json:"pullRequestId,omitempty"`
 
 	// Where the fix was detected.
@@ -113,7 +117,14 @@ type CloudIssueFixedProperties struct {
 // visibility into incremental improvements. The v2 CLI (infracost/cli) also
 // fires it when a local `scan` no longer fails a policy that the previous scan
 // of the same project failed, so a resource fixed and broken again locally can
-// fire it more than once. Filter on `source` to count only one of the two.
+// fire it more than once. The CI scanner (infracost/ci) fires it when a pull
+// request's head no longer fails a policy that its base failed. It compares
+// against the base every time, so the same fix fires again on every CI run of
+// the pull request; count distinct issues rather than events. The language
+// server (infracost/lsp) fires it when a rescan in the editor no longer fails a
+// policy that the previous scan failed, so like the CLI it only repeats if the
+// issue is broken and fixed again. Filter on `source` to count only one
+// emitter.
 func TrackCloudIssueFixed(ctx context.Context, client AnalyticsClient, props CloudIssueFixedProperties) error {
 	return client.Track(ctx, EventCloudIssueFixed, props)
 }
@@ -150,13 +161,21 @@ const (
 
 	// A local `scan` with the v2 CLI.
 	CloudIssueFixedSource_Cli CloudIssueFixedSource = "cli"
+
+	// A pull request run with the CI scanner.
+	CloudIssueFixedSource_Ci CloudIssueFixedSource = "ci"
+
+	// A rescan in the editor by the language server.
+	CloudIssueFixedSource_Lsp CloudIssueFixedSource = "lsp"
 )
 
 // Valid reports whether v is one of the CloudIssueFixedSource values.
 func (v CloudIssueFixedSource) Valid() bool {
 	switch v {
 	case CloudIssueFixedSource_Cloud,
-		CloudIssueFixedSource_Cli:
+		CloudIssueFixedSource_Cli,
+		CloudIssueFixedSource_Ci,
+		CloudIssueFixedSource_Lsp:
 		return true
 	}
 	return false
@@ -4865,8 +4884,9 @@ type InfracostErrorProperties struct {
 // `price` or `inspect`. Sends a subset of the `infracost-run` properties,
 // dependent on when in the run the error occurred. Emitted by the v1 CLI
 // (infracost/infracost), the v2 CLI (infracost/cli), the CI scanner
-// (infracost/ci) and the Infracost Cloud PR runner. The v2 CLI also sends it
-// for a critical startup diagnostic and for a panic.
+// (infracost/ci), the language server (infracost/lsp) and the Infracost Cloud
+// PR runner. The v2 CLI also sends it for a critical startup diagnostic and for
+// a panic. The language server sends it only for a panic.
 func TrackInfracostError(ctx context.Context, client AnalyticsClient, props InfracostErrorProperties) error {
 	return client.Track(ctx, EventInfracostError, props)
 }
@@ -4895,7 +4915,8 @@ type InfracostRunProperties struct {
 
 	// The command that was run, e.g. `breakdown` or `diff`. All CI runs show
 	// `breakdown`. Undefined/`infracost` values come from old CLI versions and
-	// mean the user would have seen the breakdown output.
+	// mean the user would have seen the breakdown output. Always `lsp` from the
+	// language server, except older versions, which don't set it.
 	Command *string `json:"command,omitempty"`
 
 	// The patch version of Infracost being run, e.g. `v0.9.10`.
@@ -5186,8 +5207,12 @@ type InfracostRunProperties struct {
 // event, as do self-hosted Cloud Pricing API installs that don't have telemetry
 // turned off, which report through the hosted Cloud Pricing API with a subset
 // of the properties. Emitted by the v1 CLI (infracost/infracost), the v2 CLI
-// (infracost/cli), the CI scanner (infracost/ci) and the Infracost Cloud PR
-// runner.
+// (infracost/cli), the CI scanner (infracost/ci), the language server
+// (infracost/lsp) and the Infracost Cloud PR runner. The language server runs
+// none of those commands: it sends this once per project scanned, both when a
+// workspace is first scanned and each time opening or saving a file rescans its
+// project, so one editing session can send dozens. Exclude `lsp` in `command`
+// to leave those out.
 func TrackInfracostRun(ctx context.Context, client AnalyticsClient, props InfracostRunProperties) error {
 	return client.Track(ctx, EventInfracostRun, props)
 }
