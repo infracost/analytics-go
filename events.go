@@ -4787,6 +4787,76 @@ type InfracostErrorProperties struct {
 	// The output format of the failed run, with the same meaning as `outputFormat`
 	// on `infracost-run` for the same emitter.
 	OutputFormat *string `json:"outputFormat,omitempty"`
+
+	// The patch version of Infracost being run, e.g. `v0.9.10`.
+	Version *string `json:"version,omitempty"`
+
+	// The full version of Infracost being run, including any dev or test build
+	// suffixes (e.g. `v0.9.10+23-ge67b6918-dirty`), useful for checking if a user
+	// is running a custom build.
+	FullVersion *string `json:"fullVersion,omitempty"`
+
+	// Whether the user is running a dev version of Infracost. This probably means
+	// they are contributing to the Infracost codebase.
+	IsDev *bool `json:"isDev,omitempty"`
+
+	// Whether the user is running the tests. This probably means they are
+	// contributing to the Infracost codebase.
+	IsTest *bool `json:"isTest,omitempty"`
+
+	// The operating system the user ran Infracost on. `darwin` is macOS.
+	Os *string `json:"os,omitempty"`
+
+	// CPU architecture, e.g. `arm64` or `amd64`.
+	Arch *string `json:"arch,omitempty"`
+
+	// The thing calling the CLI if it can be detected — might be `claude-code`,
+	// `cursor` or other AI agents. Blank if human or not detectable.
+	Caller *string `json:"caller,omitempty"`
+
+	// The CI platform, if it can be detected. The v2 CLI and CI scanner normalize
+	// this: `unknown` means a CI environment was detected but could not be named,
+	// and absent means none was detected. Older v1 CLI and PR runner data is
+	// free-form.
+	CiPlatform *string `json:"ciPlatform,omitempty"`
+
+	// The CLI platform, if it can be detected. Normally reserved for editors or
+	// other third-party tools that use Infracost under the hood, e.g. VSCode.
+	CliPlatform *string `json:"cliPlatform,omitempty"`
+
+	// Which CI script is being used, e.g. the docker `ci-diff` script, the
+	// Atlantis docker or Jenkins integrations, or `infracost-github-action` for
+	// the GitHub action.
+	CiScript *string `json:"ciScript,omitempty"`
+
+	// The command that failed, e.g. `breakdown`, `diff` or `scan`.
+	Command *string `json:"command,omitempty"`
+
+	// The names of any CLI flags the user passed to the command.
+	Flags *[]string `json:"flags,omitempty"`
+
+	// True if the user has `INFRACOST_ENABLE_DASHBOARD=true`, which generates
+	// share links.
+	DashboardEnabled *bool `json:"dashboardEnabled,omitempty"`
+
+	// True if the user has `INFRACOST_ENABLE_CLOUD=true`, which shows if the user
+	// is using Infracost Cloud.
+	CloudEnabled *bool `json:"cloudEnabled,omitempty"`
+
+	// Whether the default https://pricing.api.infracost.io Cloud Pricing API is
+	// used. False means a self-hosted install of the Cloud Pricing API, or a local
+	// dev/test run. The v1 CLI sends this as `isDefaultPricingAPIEndpoint`.
+	IsDefaultPricingApiEndpoint *bool `json:"isDefaultPricingApiEndpoint,omitempty"`
+
+	// Random ID for the Infracost install, so its events can be counted together.
+	InstallId *string `json:"installId,omitempty"`
+
+	// The `User-Agent` header the error was reported with.
+	UserAgent *string `json:"userAgent,omitempty"`
+
+	// Trace ID of the request that reported the error, for matching it to API
+	// logs.
+	TraceId *string `json:"traceId,omitempty"`
 }
 
 // TrackInfracostError tracks the infracost-error event.
@@ -4945,7 +5015,13 @@ type InfracostRunProperties struct {
 	// Whether the default https://pricing.api.infracost.io Cloud Pricing API is
 	// used. False means a self-hosted install of the Cloud Pricing API, or a local
 	// dev/test run.
-	IsDefaultPricingApiEndpoint *bool `json:"isDefaultPricingAPIEndpoint,omitempty"`
+	IsDefaultPricingApiEndpoint *bool `json:"isDefaultPricingApiEndpoint,omitempty"`
+
+	// The v1 CLI's spelling of `isDefaultPricingApiEndpoint`.
+	//
+	// Deprecated: Only the v1 CLI sends this. Use `isDefaultPricingApiEndpoint`
+	// instead.
+	IsDefaultPricingAPIEndpoint *bool `json:"isDefaultPricingAPIEndpoint,omitempty"`
 
 	// Whether any resources in the run use the AWS China region.
 	IsAwsChina *bool `json:"isAWSChina,omitempty"`
@@ -5092,6 +5168,15 @@ type InfracostRunProperties struct {
 	// run of the same directory. Set by the v2 CLI's `scan` only when a previous
 	// run exists.
 	ExistingIssueCount *int `json:"existingIssueCount,omitempty"`
+
+	// Random ID for the Infracost install, so its events can be counted together.
+	InstallId *string `json:"installId,omitempty"`
+
+	// The `User-Agent` header the run was reported with.
+	UserAgent *string `json:"userAgent,omitempty"`
+
+	// Trace ID of the request that reported the run, for matching it to API logs.
+	TraceId *string `json:"traceId,omitempty"`
 }
 
 // TrackInfracostRun tracks the infracost-run event.
