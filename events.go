@@ -38,6 +38,7 @@ const (
 	EventInfracostError             EventName = "infracost-error"
 	EventInfracostOutput            EventName = "infracost-output"
 	EventInfracostRun               EventName = "infracost-run"
+	EventInfracostUpload            EventName = "infracost-upload"
 )
 
 // Valid reports whether v is one of the EventName values.
@@ -64,7 +65,8 @@ func (v EventName) Valid() bool {
 		EventInfracostComment,
 		EventInfracostError,
 		EventInfracostOutput,
-		EventInfracostRun:
+		EventInfracostRun,
+		EventInfracostUpload:
 		return true
 	}
 	return false
@@ -5261,4 +5263,92 @@ func (v InfracostRunProjectType) Valid() bool {
 		return true
 	}
 	return false
+}
+
+// InfracostUploadProperties holds properties for the infracost-upload event.
+type InfracostUploadProperties struct {
+	// The command that was run. Always `upload`.
+	Command string `json:"command"`
+
+	// The names of any CLI flags the user passed to the command, e.g. `path` or
+	// `format`.
+	Flags []string `json:"flags"`
+
+	// The patch version of Infracost being run, e.g. `v0.10.45`.
+	Version string `json:"version"`
+
+	// The full version of Infracost being run, including any dev or test build
+	// suffixes (e.g. `v0.9.10+23-ge67b6918-dirty`), useful for checking if a user
+	// is running a custom build.
+	FullVersion string `json:"fullVersion"`
+
+	// Whether the user is running a dev version of Infracost. This probably means
+	// they are contributing to the Infracost codebase.
+	IsDev bool `json:"isDev"`
+
+	// Whether the user is running the tests. This probably means they are
+	// contributing to the Infracost codebase.
+	IsTest bool `json:"isTest"`
+
+	// The operating system the user ran Infracost on. `darwin` is macOS.
+	Os string `json:"os"`
+
+	// The CI platform, if it can be detected, e.g. `gitlab_ci`, `github_actions`
+	// or `tfc`. Users can override it with `INFRACOST_CI_PLATFORM`, so values are
+	// free-form. Empty if it can't be detected.
+	CiPlatform string `json:"ciPlatform"`
+
+	// The CLI platform, if it can be detected. Normally reserved for editors or
+	// other third-party tools that use Infracost under the hood, e.g. VSCode.
+	// Empty if it isn't set.
+	CliPlatform string `json:"cliPlatform"`
+
+	// Which CI script is being used, e.g. `ci-image` or `infracost-github-action`
+	// for the GitHub action. Empty if it can't be detected.
+	CiScript string `json:"ciScript"`
+
+	// The condition the user sets for when to leave a comment in the CI system.
+	// Empty if it isn't set.
+	CiPostCondition string `json:"ciPostCondition"`
+
+	// The percentage threshold the user has set for posting a CI comment. Sent as
+	// the raw `INFRACOST_CI_PERCENTAGE_THRESHOLD` value, so it is a string. Empty
+	// if it isn't set.
+	CiPercentageThreshold string `json:"ciPercentageThreshold"`
+
+	// True if the user has `INFRACOST_ENABLE_DASHBOARD=true`, which generates
+	// share links.
+	DashboardEnabled bool `json:"dashboardEnabled"`
+
+	// Whether Infracost Cloud is enabled in the CLI's local settings
+	// (`INFRACOST_ENABLE_CLOUD`, falling back to `INFRACOST_ENABLE_DASHBOARD`).
+	// Doesn't reflect the organization's own setting, so false doesn't mean the
+	// organization has Infracost Cloud turned off.
+	CloudEnabled bool `json:"cloudEnabled"`
+
+	// Whether the default https://pricing.api.infracost.io Cloud Pricing API is
+	// used. Always true, because `infracost upload` isn't available with a
+	// self-hosted Cloud Pricing API. Other CLI events also use the spelling
+	// `isDefaultPricingApiEndpoint`; this event only has this one.
+	IsDefaultPricingApiEndpoint bool `json:"isDefaultPricingAPIEndpoint"`
+
+	// Random ID for the Infracost install, so its events can be counted together.
+	InstallId string `json:"installId"`
+
+	// The `User-Agent` header the upload was reported with.
+	UserAgent string `json:"userAgent"`
+
+	// Trace ID of the request that reported the upload, for matching it to API
+	// logs.
+	TraceId string `json:"traceId"`
+}
+
+// TrackInfracostUpload tracks the infracost-upload event.
+//
+// Sent when a user successfully runs `infracost upload` to upload an Infracost
+// JSON file to Infracost Cloud, usually from a CI pipeline that doesn't use
+// `infracost comment`. Not sent when the upload fails. Emitted by the v1 CLI
+// (infracost/infracost).
+func TrackInfracostUpload(ctx context.Context, client AnalyticsClient, props InfracostUploadProperties) error {
+	return client.Track(ctx, EventInfracostUpload, props)
 }
